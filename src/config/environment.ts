@@ -1,0 +1,61 @@
+import dotenv from 'dotenv';
+import path from "path";
+
+const projectRoot = path.resolve(__dirname, "../../../");
+dotenv.config({ path: path.join(projectRoot, ".env") });
+
+const parseNumber = (value: string | undefined, fallback: number): number => {
+  if (!value) {
+    return fallback;
+  }
+
+  const parsedValue = Number(value);
+  return Number.isNaN(parsedValue) ? fallback : parsedValue;
+};
+
+const normalizeEnvValue = (value: string | undefined): string => {
+  return value?.trim() ?? "";
+};
+
+const appSettings = {
+  app: {
+    port: parseNumber(process.env.PORT, 2020),
+    nodeEnv: process.env.NODE_ENV ?? "development",
+    baseUrl: process.env.APP_BASE_URL ?? "http://localhost:5173",
+  },
+  api: {
+    baseUrl: normalizeEnvValue(process.env.API_BASE_URL)
+      || normalizeEnvValue(process.env.APP_BASE_URL)
+      || "http://localhost:5000",
+    redirectUrl: normalizeEnvValue(process.env.REDIRECT_BASE_URL)
+      || normalizeEnvValue(process.env.REDIRECT_BASE_URL)
+      || "http://localhost:5173"
+  },
+  redis: {
+    redisHost: process.env.REDIS_HOST ?? '',
+    redisPort: parseNumber(process.env.REDIS_PORT, 6379),
+    redisPassword: process.env.REDIS_PASSWORD ?? ''
+  },
+  database: {
+    databaseUrl: normalizeEnvValue(process.env.DB_URL)
+  },
+  brevo: {
+    name: normalizeEnvValue(process.env.BREVO_SENDER_NAME) || "Skill Scale Up",
+    email: normalizeEnvValue(process.env.BREVO_SENDER_EMAIL),
+    apiKey: normalizeEnvValue(process.env.BREVO_API_KEY)
+  },
+  kora: {
+    secretKey: normalizeEnvValue(process.env.KORA_SECRET_KEY),
+    checkoutUrl: normalizeEnvValue(process.env.KORA_CHECKOUT_URL),
+    verifyUrl: normalizeEnvValue(process.env.KORA_VERIFY_URL)
+      || "https://api.korapay.com/merchant/api/v1/charges"
+  },
+  cloudinary: {
+    cloudName: normalizeEnvValue(process.env.CLOUDINARY_CLOUD_NAME),
+    apiKey: normalizeEnvValue(process.env.CLOUDINARY_API_KEY),
+    apiSecret: normalizeEnvValue(process.env.CLOUDINARY_API_SECRET),
+    profileFolder: normalizeEnvValue(process.env.CLOUDINARY_PROFILE_FOLDER) || "lms/profiles",
+  },
+};
+
+export default appSettings;
