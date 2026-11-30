@@ -32,7 +32,7 @@ const appSettings = {
       || "http://localhost:5173"
   },
   redis: {
-    redisHost: process.env.REDIS_HOST ?? '',
+    redisHost: process.env.REDIS_URL ?? '',
     redisPort: parseNumber(process.env.REDIS_PORT, 6379),
     redisPassword: process.env.REDIS_PASSWORD ?? ''
   },
