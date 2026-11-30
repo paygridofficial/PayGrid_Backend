@@ -36,6 +36,10 @@ const appSettings = {
     redisPort: parseNumber(process.env.REDIS_PORT, 6379),
     redisPassword: process.env.REDIS_PASSWORD ?? ''
   },
+  cashedKey: {
+    otp: process.env.BUSINESS_CACHED_OTP,
+    id: process.env.BUSINESS_CACHED_ID,
+  },
   database: {
     databaseUrl: normalizeEnvValue(process.env.DB_URL)
   },
