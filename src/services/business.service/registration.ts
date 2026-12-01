@@ -1,0 +1,116 @@
+import appSettings from "../../config/environment";
+import { generateOtp } from "../../helper/generators";
+import { IBusinessRegistrationInterface, IForgetPasswordInterface, ILoginInterface, IResetPasswordInterface, IVerifyOtpInterface } from "../../interface/business.interface/registration";
+import { businessRepository } from "../../repositories/business";
+import { deleteCachedData, getCachedData, setCachedData } from "../../config/redis";
+import { brevoEmailService } from "../../utils/brevo";
+import { comparePassword, hashPassword } from "../../helper/password";
+import logger from "../../utils/logger";
+import { email } from "zod";
+import { generateToken } from "../../utils/token";
+import { TokenPayload } from "../../interface/token.interface/token";
+
+
+export const registerBusiness = async (request: IBusinessRegistrationInterface) => {
+  const normalizedEmail = request.email.trim().toLowerCase();
+  const normalizedPhone = request.phone_number.startsWith("0")
+    ? `+234${request.phone_number.slice(1)}`
+    : request.phone_number;
+
+  const existingBusiness = await businessRepository.findEmailOrPhone(
+    normalizedEmail,
+    normalizedPhone,
+  );
+
+  if (existingBusiness?.isVerified) {
+    const field = existingBusiness.email === normalizedEmail ? "email" : "phone number";
+    const error = new Error(`A business with this ${field} already exists.`) as Error & {
+      statusCode: number;
+    };
+    error.statusCode = 409;
+    throw error;
+  }
+
+  const payload = {
+    name: request.name,
+    email: normalizedEmail,
+    phone_number: normalizedPhone,
+    password: await hashPassword(request.password),
+    address: request.address,
+  };
+
+  const business = existingBusiness
+    ? await businessRepository.update(existingBusiness._id!, payload)
+    : await businessRepository.create(payload);
+
+  if (!business) throw new Error("Account does not exist.");
+  const cacheKey = `${appSettings.cashedKey}${normalizedEmail}`;
+  const otp = await generateOtp();
+  await setCachedData(cacheKey, otp, 600);
+  await brevoEmailService.sendOtpEmail(normalizedEmail, otp, request.name);
+
+  logger.info(`OTP email sent successfully to ${normalizedEmail}`);
+};
+
+
+export const verifyEmail = async (request: IVerifyOtpInterface) => {
+  const normalizedEmail = request.email.trim().toLowerCase();
+  const otp = request.otp;
+  const business = await businessRepository.findEmail(normalizedEmail);
+  if (!business) throw new Error("Account does not exist.");
+  const cacheKey = `${appSettings.cashedKey}${normalizedEmail}`;
+  const cachedOtp = await getCachedData(cacheKey);
+  if (otp !== cachedOtp) throw new Error("Otp expired or invalid.");
+  await businessRepository.update(business._id!, { isVerified: true })
+  await deleteCachedData(cacheKey);
+  await brevoEmailService.sendWelcomeEmail(normalizedEmail, business.name);
+  logger.info(`Email verified successfully`);
+};
+
+
+export const forgetPassword = async (request: IForgetPasswordInterface) => {
+  const normalizedEmail = request.email.trim().toLowerCase();
+  const business = await businessRepository.findEmail(normalizedEmail);
+  if (!business) throw new Error("Account does not exist.");
+  const cacheKey = `${appSettings.cashedKey}${normalizedEmail}`;
+  const otp = await generateOtp();
+  await setCachedData(cacheKey, otp, 600);
+  await brevoEmailService.sendPasswordResetEmail(normalizedEmail, otp, business.name);
+  logger.info(`Reset password requested`);
+};
+
+
+export const resetPassword = async (request: IResetPasswordInterface) => {
+  const normalizedEmail = request.email.trim().toLowerCase();
+  const business = await businessRepository.findEmail(normalizedEmail);
+  if (!business) throw new Error("Account does not exist.");
+  await businessRepository.update(business._id!, { password: await hashPassword(request.password) })
+  logger.info(`Reset password successful`);
+};
+
+
+export const login = async (request: ILoginInterface) => {
+  const normalizedEmail = request.email.trim().toLowerCase();
+  const business = await businessRepository.findEmail(normalizedEmail);
+  if (!business || !business._id) throw new Error("Invalid credentials.");
+  const confirmPassword = await comparePassword(request.password, business.password);
+  if (!confirmPassword) throw new Error("Invalid credentials.");
+  if (!business.isVerified) throw new Error("Email not verified. Please verify your email to continue.");
+  const payload: TokenPayload = { id: String(business._id) };
+  const token = generateToken(payload);
+  logger.info(`Login successful for ${normalizedEmail}`);
+
+  return {
+    token,
+    business: {
+      id: business._id,
+      name: business.name,
+      email: business.email,
+      phone_number: business.phone_number,
+      address: business.address,
+      isVerified: business.isVerified,
+      isActivated: business.isActivated,
+      role: business.role,
+    },
+  };
+};

@@ -18,6 +18,10 @@ const normalizeEnvValue = (value: string | undefined): string => {
 };
 
 const appSettings = {
+  auth: {
+    bcryptSaltRounds: process.env.BCRYPT_SALT,
+    jwtKey: process.env.JWT_KEY
+  },
   app: {
     port: parseNumber(process.env.PORT, 2020),
     nodeEnv: process.env.NODE_ENV ?? "development",
@@ -35,6 +39,11 @@ const appSettings = {
     redisHost: process.env.REDIS_URL ?? '',
     redisPort: parseNumber(process.env.REDIS_PORT, 6379),
     redisPassword: process.env.REDIS_PASSWORD ?? ''
+  },
+  cashedKey: {
+    otp: process.env.BUSINESS_CACHED_OTP,
+    id: process.env.BUSINESS_CACHED_ID,
+    otpTTL: process.env.OTP_TTL
   },
   database: {
     databaseUrl: normalizeEnvValue(process.env.DB_URL)
