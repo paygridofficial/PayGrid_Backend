@@ -13,10 +13,14 @@ export const registerSchema = z.object({
     )
 });
 
-export const createPasswordSchema = z.object({
+export const resetPasswordSchema = z.object({
   email: z.string().email("Enter a valid email"),
   password: z.string()
-    .min(8, "Password must be at least 8 characters")
+    .min(8, "New password must be at least 8 characters")
+    .regex(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{8,}$/,
+      "Password must contain at least one uppercase letter, one lowercase letter, and one number"
+    )
 });
 
 export const verifyOtpSchema = z.object({
@@ -35,7 +39,6 @@ export const resendOtpSchema = z.object({
 export const loginSchema = z.object({
   email: z.string().email("Enter a valid email"),
   password: z.string().min(1, "Password is required"),
-  rememberMe: z.boolean().optional().default(false)
 });
 
 export const changePasswordSchema = z.object({

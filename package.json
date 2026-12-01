@@ -21,6 +21,7 @@
   },
   "homepage": "https://github.com/paygridofficial/PayGrid_Backend#readme",
   "dependencies": {
+    "@getbrevo/brevo": "^3.0.4",
     "axios": "^1.21.1",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
@@ -30,7 +31,10 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.13.1",
     "morgan": "^1.12.1",
+    "redis": "^6.4.0",
+    "swagger-ui-express": "^5.0.1",
     "winston": "^3.19.0",
+    "yamljs": "^0.3.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {
@@ -39,6 +43,8 @@
     "@types/jsonwebtoken": "^9.0.10",
     "@types/morgan": "^1.9.10",
     "@types/node": "^26.6.11",
+    "@types/swagger-ui-express": "^4.1.8",
+    "@types/yamljs": "^0.2.34",
     "nodemon": "^3.1.14",
     "tsx": "^4.23.15",
     "typescript": "^5.9.3"

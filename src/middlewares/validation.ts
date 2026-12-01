@@ -38,3 +38,5 @@ export const validate = <T>(data: unknown, schema: ZodSchema<T>): T => {
     throw error;
   }
 };
+
+export default validate;
