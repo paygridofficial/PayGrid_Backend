@@ -3,7 +3,7 @@ import { IBusinessRegistrationInterface, IForgetPasswordInterface, ILoginInterfa
 import { forgetPasswordSchema, loginSchema, registerSchema, resetPasswordSchema, verifyOtpSchema } from "../../schema/business.schema/registration";
 import logger from "../../utils/logger";
 import { validate } from "../../middlewares/validation";
-import { registerBusiness, forgetPassword, verifyEmail, resetPassword, login } from "../../services/business.service/registration";
+import { registerBusiness, forgetPassword, verifyEmail, resetPassword, login } from "../../services/auth.service/registration";
 
 
 export const registerHandler = async (req: Request, res: Response, next: NextFunction) => {

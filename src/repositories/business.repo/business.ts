@@ -1,6 +1,6 @@
 import { Types } from "mongoose";
-import { IBusinessRegistrationInterface } from "../interface/business.interface/registration";
-import businessModel from "../models/business.model/registration";
+import businessModel from "../../models/business.model/registration";
+import { IBusinessRegistrationInterface } from "../../interface/business.interface/registration";
 
 class BusinessRepository {
   async findById(id: string): Promise<IBusinessRegistrationInterface | null> {
