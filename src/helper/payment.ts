@@ -1,16 +1,16 @@
 import axios from "axios";
 import appSettings from "../config/environment";
 import logger from "../utils/logger";
-import { GatewayPayload } from "../interface/payment.interface/payment";
+import {
+  IGatewayInitializeResponse,
+  IGatewayPayload,
+  IGatewayVerifyResponse,
+} from "../interface/payment.interface/payment";
 
-const processPaymentHeaders = () => ({
+const authHeaders = () => ({
   Authorization: `Bearer ${appSettings.kora.secretKey}`,
   "Content-Type": "application/json",
   Accept: "application/json",
-});
-
-const verifyPaymentHeaders = () => ({
-  Authorization: `Bearer ${appSettings.kora.secretKey}`,
 });
 
 const getErrorMessage = (error: unknown): string => {
@@ -21,7 +21,7 @@ const getErrorMessage = (error: unknown): string => {
   return error instanceof Error ? error.message : "Unknown payment gateway error";
 };
 
-export const handlePayment = async (payload: GatewayPayload) => {
+export const handlePayment = async (payload: IGatewayPayload): Promise<IGatewayInitializeResponse> => {
   if (!appSettings.kora.checkoutUrl || !appSettings.kora.secretKey) {
     logger.error("Payment gateway is not configured correctly.", {
       provider: "kora",
@@ -32,10 +32,11 @@ export const handlePayment = async (payload: GatewayPayload) => {
   }
 
   try {
-    const { data } = await axios.post(appSettings.kora.checkoutUrl, payload, {
-      headers: processPaymentHeaders(),
-      timeout: 15000,
-    });
+    const { data } = await axios.post<IGatewayInitializeResponse>(
+      appSettings.kora.checkoutUrl,
+      payload,
+      { headers: authHeaders(), timeout: 15000 }
+    );
 
     return data;
   } catch (error: unknown) {
@@ -49,7 +50,7 @@ export const handlePayment = async (payload: GatewayPayload) => {
   }
 };
 
-export const verifyPayment = async (reference: string) => {
+export const verifyPayment = async (reference: string): Promise<IGatewayVerifyResponse> => {
   if (!appSettings.kora.verifyUrl || !appSettings.kora.secretKey) {
     logger.error("Payment gateway verification is not configured correctly.", {
       provider: "kora",
@@ -60,10 +61,10 @@ export const verifyPayment = async (reference: string) => {
   }
 
   try {
-    const { data } = await axios.get(`${appSettings.kora.verifyUrl}/${reference}`, {
-      headers: verifyPaymentHeaders(),
-      timeout: 15000,
-    });
+    const { data } = await axios.get<IGatewayVerifyResponse>(
+      `${appSettings.kora.verifyUrl}/${encodeURIComponent(reference)}`,
+      { headers: authHeaders(), timeout: 15000 }
+    );
 
     return data;
   } catch (error: unknown) {

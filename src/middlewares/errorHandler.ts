@@ -1,10 +1,11 @@
 import { type Request, type Response, type NextFunction } from "express";
 import jwt from "jsonwebtoken";
+import multer from "multer";
 
 type AppErrorShape = Error & {
   statusCode?: number;
   status?: string;
-  code?: number;
+  code?: number | string;
   keyValue?: Record<string, unknown>;
   keyPattern?: Record<string, unknown>;
   errors?: Record<string, { message: string }>;
@@ -23,10 +24,26 @@ const errorHandler = (
       success: false,
       status: "failed",
       message: "Session expired. Login to continue",
+      correlationId: req.correlationId,
     });
   }
 
-  // Duplicate key (e.g. email already registered)
+  if (error instanceof multer.MulterError) {
+    const multerError = error as multer.MulterError;
+    const messages: Record<string, string> = {
+      LIMIT_FILE_SIZE: "File is too large.",
+      LIMIT_FILE_COUNT: "Too many files uploaded.",
+      LIMIT_UNEXPECTED_FILE: "Unexpected file field or too many files for this field.",
+    };
+
+    return res.status(400).json({
+      success: false,
+      status: "error",
+      message: messages[multerError.code] ?? multerError.message,
+      correlationId: req.correlationId,
+    });
+  }
+
   if (error.code === 11000) {
     const field =
       Object.keys(error.keyValue || error.keyPattern || {})[0] || "field";
@@ -35,10 +52,10 @@ const errorHandler = (
       success: false,
       status: "error",
       message: `An account with this ${field} already exists.`,
+      correlationId: req.correlationId,
     });
   }
 
-  // Mongoose validation errors
   if (error.name === "ValidationError" && error.errors) {
     return res.status(400).json({
       success: false,
@@ -46,15 +63,16 @@ const errorHandler = (
       message: Object.values(error.errors)
         .map((e) => e.message)
         .join(", "),
+      correlationId: req.correlationId,
     });
   }
 
-  // Invalid ObjectId or wrong type
   if (error.name === "CastError") {
     return res.status(400).json({
       success: false,
       status: "error",
       message: `Invalid ${error.path}: ${String(error.value)}`,
+      correlationId: req.correlationId,
     });
   }
 
@@ -65,6 +83,7 @@ const errorHandler = (
     success: false,
     status,
     message: error.message || "Something went wrong",
+    correlationId: req.correlationId,
   });
 };
 

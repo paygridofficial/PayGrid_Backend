@@ -189,90 +189,75 @@ export class BrevoEmailService {
     });
   }
 
-  // async sendPaymentSuccessEmail(options: {
-  //   email: string;
-  //   name?: string;
-  //   amount: number;
-  //   currency: string;
-  //   reference: string;
-  //   enrollmentCompleted: boolean;
-  // }): Promise<EmailSendResult> {
-  //   const safeName = escapeEmailHtml(options.name?.trim() || "there");
-  //   const amount = formatMoney(options.amount, options.currency);
-  //   const subject = options.enrollmentCompleted
-  //     ? "Payment confirmed—your enrollment is complete"
-  //     : "Payment confirmed—enrollment review in progress";
-  //   const message = options.enrollmentCompleted
-  //     ? `Your payment has been confirmed and your place in <strong style="color: #263b2d;">${escapeEmailHtml(options.programTitle)}</strong> is secured.`
-  //     : `Your payment for <strong style="color: #263b2d;">${escapeEmailHtml(options.programTitle)}</strong> has been confirmed. We are completing the final enrollment checks and will follow up shortly.`;
-  //   const htmlContent = buildEmailLayout({
-  //     title: options.enrollmentCompleted ? "Enrollment confirmed" : "Payment received",
-  //     previewText: subject,
-  //     eyebrow: "PAYMENT UPDATE",
-  //     bodyHtml: `
-  //       ${emailParagraph(`Hello ${safeName},`)}
-  //       ${emailParagraph(message)}
-  //       ${emailDetails([
-  //       { label: "Amount", value: amount },
-  //       { label: "Reference", value: options.reference },
-  //     ])}
-  //       ${emailNotice(
-  //       options.enrollmentCompleted
-  //         ? "You’re all set. Sign in to your account to continue your learning journey."
-  //         : "No further payment action is needed while we complete the review.",
-  //       "success",
-  //     )}
-  //     `,
-  //   });
+    async sendPaymentSuccessEmail(options: {
+    email: string;
+    name?: string;
+    amount: number;
+    currency: string;
+    reference: string;
+  }): Promise<EmailSendResult> {
+    const safeName = escapeEmailHtml(options.name?.trim() || "there");
+    const amount = formatMoney(options.amount, options.currency);
+    const subject = "Payment confirmed | PayGrid";
+    const htmlContent = buildEmailLayout({
+      title: "Payment received",
+      previewText: "Your payment has been confirmed.",
+      eyebrow: "PAYMENT UPDATE",
+      bodyHtml: `
+        ${emailParagraph(`Hello ${safeName},`)}
+        ${emailParagraph("Your payment has been confirmed.")}
+        ${emailDetails([
+          { label: "Amount", value: amount },
+          { label: "Reference", value: options.reference },
+        ])}
+        ${emailNotice("No further payment action is needed. Keep this reference for your records.", "success")}
+      `,
+    });
 
-  //   return this.sendEmail({
-  //     to: [{ email: options.email, name: options.name }],
-  //     subject,
-  //     htmlContent,
-  //     textContent: `${subject}. Program: ${options.programTitle}. Cohort: ${options.cohortName}. Amount: ${amount}. Reference: ${options.reference}.`,
-  //     tags: ["payment-success", options.enrollmentCompleted ? "enrollment-complete" : "enrollment-review"],
-  //   });
-  // }
+    return this.sendEmail({
+      to: [{ email: options.email, name: options.name }],
+      subject,
+      htmlContent,
+      textContent: `Hello ${options.name ?? "there"},\n\nYour payment has been confirmed. Amount: ${amount}. Reference: ${options.reference}.`,
+      tags: ["payment-success"],
+    });
+  }
 
-  // async sendPaymentFailureEmail(options: {
-  //   email: string;
-  //   name?: string;
-  //   programTitle: string;
-  //   cohortName: string;
-  //   amount: number;
-  //   currency: string;
-  //   reference: string;
-  //   failureReason?: string;
-  // }): Promise<EmailSendResult> {
-  //   const safeName = escapeEmailHtml(options.name?.trim() || "there");
-  //   const amount = formatMoney(options.amount, options.currency);
-  //   const failureReason = options.failureReason?.trim();
-  //   const htmlContent = buildEmailLayout({
-  //     title: "We couldn’t confirm your payment",
-  //     previewText: `Payment update for ${options.programTitle}.`,
-  //     eyebrow: "PAYMENT ATTENTION REQUIRED",
-  //     bodyHtml: `
-  //       ${emailParagraph(`Hello ${safeName},`)}
-  //       ${emailParagraph(`We could not confirm your payment for <strong style="color: #263b2d;">${escapeEmailHtml(options.programTitle)}</strong>.`)}
-  //       ${emailDetails([
-  //       { label: "Program", value: options.programTitle },
-  //       { label: "Cohort", value: options.cohortName },
-  //       { label: "Amount", value: amount },
-  //       { label: "Reference", value: options.reference },
-  //       ...(failureReason ? [{ label: "Reason", value: failureReason }] : []),
-  //     ])}
-  //       ${emailNotice("Please try again. If your account was debited, contact support and include the payment reference above.", "warning")}
-  //     `,
-  //   });
+  async sendPaymentFailureEmail(options: {
+    email: string;
+    name?: string;
+    amount: number;
+    currency: string;
+    reference: string;
+    failureReason?: string;
+  }): Promise<EmailSendResult> {
+    const safeName = escapeEmailHtml(options.name?.trim() || "there");
+    const amount = formatMoney(options.amount, options.currency);
+    const failureReason = options.failureReason?.trim();
+    const htmlContent = buildEmailLayout({
+      title: "We couldn’t confirm your payment",
+      previewText: `Payment update for reference ${options.reference}.`,
+      eyebrow: "PAYMENT ATTENTION REQUIRED",
+      bodyHtml: `
+        ${emailParagraph(`Hello ${safeName},`)}
+        ${emailParagraph("We could not confirm your payment.")}
+        ${emailDetails([
+          { label: "Amount", value: amount },
+          { label: "Reference", value: options.reference },
+          ...(failureReason ? [{ label: "Reason", value: failureReason }] : []),
+        ])}
+        ${emailNotice("Please try again. If your account was debited, contact support and include the payment reference above.", "warning")}
+      `,
+    });
 
-  //   return this.sendEmail({
-  //     to: [{ email: options.email, name: options.name }],
-  //     subject: "Action needed: payment could not be confirmed",
-  //     htmlContent,
-  //     textContent: `We could not confirm your payment for ${options.programTitle} (${options.cohortName}). Amount: ${amount}. Reference: ${options.reference}.${failureReason ? ` Reason: ${failureReason}.` : ""} If your account was debited, contact support.`,
-  //     tags: ["payment-failed"],
-  //   });
-  // }
+    return this.sendEmail({
+      to: [{ email: options.email, name: options.name }],
+      subject: "Action needed: payment could not be confirmed",
+      htmlContent,
+      textContent: `Hello ${options.name ?? "there"},\n\nWe could not confirm your payment. Amount: ${amount}. Reference: ${options.reference}.${failureReason ? ` Reason: ${failureReason}.` : ""} If your account was debited, contact support.`,
+      tags: ["payment-failed"],
+    });
+  }
 }
 
 export const brevoEmailService = new BrevoEmailService();

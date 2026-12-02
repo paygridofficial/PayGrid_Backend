@@ -2,21 +2,21 @@ import { Types } from "mongoose";
 
 export const PAYMENT_STATUSES = ["pending", "successful", "failed"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
-export const PAYMENT_FULFILLMENT_STATUSES = ["pending", "completed", "failed"] as const;
-export type PaymentFulfillmentStatus = (typeof PAYMENT_FULFILLMENT_STATUSES)[number];
+
 export const PAYMENT_NOTIFICATION_STATUSES = ["pending", "sent", "failed"] as const;
 export type PaymentNotificationStatus = (typeof PAYMENT_NOTIFICATION_STATUSES)[number];
 
-export interface IPaymentRequest {
-  email: string;
-  program: string;
+export type PaymentSource = "verify" | "webhook";
+
+export interface IPaymentInitializationRequest {
+  businessId: string;
+  amount: number;
+  currency: string;
+  client_name: string;
+  client_email: string;
 }
 
-export interface IPaymentVerifyRequest {
-  reference: string;
-}
-
-export interface GatewayPayload {
+export interface IGatewayPayload {
   currency: string;
   amount: number;
   reference: string;
@@ -25,29 +25,35 @@ export interface GatewayPayload {
   notification_url: string;
 }
 
-export interface PaymentInitializationResponse {
+export interface IGatewayInitializeResponse {
+  status: boolean;
+  message: string;
+  data: { reference: string; checkout_url: string };
+}
+
+export interface IGatewayVerifyResponse {
+  status: boolean;
+  message: string;
+  data: {
+    reference: string;
+    status: string;
+    amount?: number | string;
+    currency?: string;
+    narration?: string;
+  };
+}
+
+export interface IPaymentInitializationResponse {
   reference: string;
   checkout_url: string;
   paymentStatus: PaymentStatus;
 }
 
-// export interface PaymentVerificationResponse {
-//   reference: string;
-//   paymentStatus: PaymentStatus;
-//   fulfillmentStatus: PaymentFulfillmentStatus;
-//   applicationStatus?: "accepted";
-//   failureReason?: string;
-//   studentRecord?: {
-//     firstName: string;
-//     lastName: string;
-//     email: string;
-//     phoneNumber?: string;
-//     status: StudentStatus;
-//     onboardingProgress: OnboardingProgress;
-//   };
-// }
+export interface IPaymentVerifyRequest {
+  reference: string;
+}
 
-export interface PaymentWebhookPayload {
+export interface IPaymentWebhookPayload {
   event: string;
   data: {
     reference: string;
@@ -57,21 +63,26 @@ export interface PaymentWebhookPayload {
   };
 }
 
-export interface IPaymentInterface {
-  programId: Types.ObjectId;
-  studentId: Types.ObjectId;
-  slug: string;
+export interface IPaymentVerificationResponse {
+  reference: string;
+  paymentStatus: PaymentStatus;
   amount: number;
   currency: string;
+  paidAt?: Date;
+  failureReason?: string;
+}
+
+export interface IPaymentInterface {
+  businessId: Types.ObjectId;
+  amount: number;
+  currency: string;
+  client_name: string;
+  client_email: string;
   reference: string;
   status: PaymentStatus;
-  checkoutUrl?: string;
   gatewayStatus?: string;
   failureReason?: string;
   paidAt?: Date;
-  fulfillmentStatus: PaymentFulfillmentStatus;
-  fulfillmentProcessedAt?: Date;
-  applicationId?: Types.ObjectId;
   emailNotificationStatus: PaymentNotificationStatus;
   lastNotifiedPaymentStatus?: Extract<PaymentStatus, "successful" | "failed">;
   notificationSentAt?: Date;
