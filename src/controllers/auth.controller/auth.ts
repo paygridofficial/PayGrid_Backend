@@ -7,7 +7,7 @@ import { registerBusiness, forgetPassword, verifyEmail, resetPassword, login, ge
 import { getParamString } from "../../helper/params";
 import { uploadImageToCloudinary } from "../../utils/cloudinary";
 import { clearAuthCookies, setAuthCookies } from "../../utils/cookies";
-import { generateAccessToken, generateRefreshToken, verifyToken } from "../../utils/token";
+import { generateRefreshToken, verifyToken } from "../../utils/token";
 
 
 export const registerHandler = async (req: Request, res: Response, next: NextFunction) => {
@@ -111,7 +111,7 @@ export const loginHandler = async (req: Request, res: Response, next: NextFuncti
     if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
     const validateRequestData = validate(requestBody, loginSchema);
     const { data, refreshToken, accessToken } = await login(validateRequestData as ILoginInterface);
-    await setAuthCookies(res, accessToken, refreshToken);
+    await setAuthCookies(res, refreshToken);
 
     return res.status(200).json({
       status: true,
@@ -208,9 +208,8 @@ export const refreshTokenHandler = async (req: Request, res: Response) => {
     };
 
     const decoded = await verifyToken(token)
-    const newAccessToken = generateAccessToken({ id: decoded.id });
     const newRefreshToken = generateRefreshToken({ id: decoded.id });
-    await setAuthCookies(res, newAccessToken, newRefreshToken);
+    await setAuthCookies(res, newRefreshToken);
 
     return res.status(200).json({
       success: true,

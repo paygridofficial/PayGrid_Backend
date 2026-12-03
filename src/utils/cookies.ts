@@ -3,7 +3,7 @@ import type { Response } from "express";
 
 const isProduction = process.env.NODE_ENV === "production";
 
-export const setAuthCookies = (res: Response, accessToken: string, refreshToken: string) => {
+export const setAuthCookies = (res: Response, refreshToken: string) => {
   res.cookie("refreshToken", refreshToken, {
     httpOnly: true,
     secure: isProduction,
