@@ -7,7 +7,10 @@ export interface IBusinessRegistrationInterface {
   phone_number: string;
   address: string;
   role?: string;
-  image?: {};
+  image?: {
+    url: string;
+    public_id: string;
+  };
   password: string;
   isVerified?: boolean;
   isActivated?: boolean;
