@@ -3,8 +3,9 @@ import { IBusinessRegistrationInterface, IForgetPasswordInterface, IGetAccountIn
 import { forgetPasswordSchema, loginSchema, profilePictureSchema, registerSchema, resetPasswordSchema, updatePasswordSchema, verifyOtpSchema } from "../../schema/auth.schema/auth";
 import logger from "../../utils/logger";
 import { validate } from "../../middlewares/validation";
-import { registerBusiness, forgetPassword, verifyEmail, resetPassword, login, getOne, getAll, updatePassword, updateProfilePicture } from "../../services/auth.service/auth";
+import { registerBusiness, forgetPassword, verifyEmail, resetPassword, login, getOne, getAll, updatePassword, updateProfilePicture, resendOtp } from "../../services/auth.service/auth";
 import { getParamString } from "../../helper/params";
+import { uploadImageToCloudinary } from "../../utils/cloudinary";
 
 
 export const registerHandler = async (req: Request, res: Response, next: NextFunction) => {
@@ -69,7 +70,7 @@ export const resendOtpHandler = async (req: Request, res: Response, next: NextFu
     const requestBody = req.body;
     if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
     const validateRequestData = validate(requestBody, forgetPasswordSchema);
-    await forgetPassword(validateRequestData as IForgetPasswordInterface);
+    await resendOtp(validateRequestData as IForgetPasswordInterface);
 
     return res.status(200).json({
       status: true,
@@ -175,18 +176,14 @@ export const updatePasswordHandler = async (req: Request, res: Response, next: N
 export const updateProfilePictureHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const id = getParamString(req.user?.id, "id");
-    const requestBody = req.body;
-    if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
-    const validateRequestData = validate(requestBody, profilePictureSchema);
-    const { url, public_id } = validateRequestData;
+    const file = req.file;
+    if (!file) throw new Error("No image uploaded");
+    const uploaded = await uploadImageToCloudinary(file.buffer, "profile-pictures");
+    const { url, public_id } = validate(uploaded, profilePictureSchema);
     const result = await updateProfilePicture({ id, image: { url, public_id } });
-    return res.status(200).json({
-      status: true,
-      data: result
-    });
+    return res.status(200).json({ status: true, data: result });
   } catch (error) {
-    console.log("error:", error);
-    logger.error('Error occurred while fetching business account:', error);
+    logger.error("Error occurred while updating profile picture:", error);
     next(error);
   }
 };
