@@ -178,13 +178,6 @@ paths:
       description: Validates the `refreshToken` HTTP cookie, issues new access and refresh tokens via auth cookies, and returns a confirmation message. Clears auth cookies on invalid or expired refresh token.
       security:
         - bearerAuth: []
-      parameters:
-        - in: cookie
-          name: refreshToken
-          required: true
-          schema:
-            type: string
-          description: Refresh token stored in HTTP cookies
       responses:
         "200":
           description: Token refreshed successfully
