@@ -15,7 +15,7 @@ const registrationRoutes = (): Router => {
   router.get("/auth", auth.getAllHandler);
   router.patch("/auth/password", authenticate, auth.updatePasswordHandler);
   router.patch("/auth/profile", profileImageUpload.single("image"), requireFiles(), authenticate, auth.updateProfilePictureHandler);
-  // router.put("/auth/profile", authenticate, auth.updateProfileHandler);
+  router.get("/auth/refresh", authenticate, auth.refreshTokenHandler);
   return router;
 };
 

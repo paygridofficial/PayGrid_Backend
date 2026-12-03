@@ -6,7 +6,7 @@ import { brevoEmailService } from "../../utils/brevo";
 import { comparePassword, hashPassword } from "../../helper/password";
 import logger from "../../utils/logger";
 import { email } from "zod";
-import { generateToken } from "../../utils/token";
+import { generateAccessToken, generateRefreshToken } from "../../utils/token";
 import { TokenPayload } from "../../interface/token.interface/token";
 import { businessRepository } from "../../repositories/auth.repo/auth";
 import { deleteImageFromCloudinary } from "../../utils/cloudinary";
@@ -151,12 +151,14 @@ export const login = async (request: ILoginInterface) => {
   if (!confirmPassword) throw new Error("Invalid credentials.");
   if (!business.isVerified) throw new Error("Email not verified. Please verify your email to continue.");
   const payload: TokenPayload = { id: String(business._id) };
-  const token = generateToken(payload);
+  const accessToken = generateAccessToken(payload);
+  const refreshToken = generateRefreshToken(payload);
   logger.info(`Login successful for ${normalizedEmail}`);
 
   return {
-    token,
-    business: {
+    accessToken,
+    refreshToken,
+    data: {
       id: business._id,
       name: business.name,
       email: business.email,

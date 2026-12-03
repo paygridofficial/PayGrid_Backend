@@ -6,6 +6,8 @@ import { validate } from "../../middlewares/validation";
 import { registerBusiness, forgetPassword, verifyEmail, resetPassword, login, getOne, getAll, updatePassword, updateProfilePicture, resendOtp } from "../../services/auth.service/auth";
 import { getParamString } from "../../helper/params";
 import { uploadImageToCloudinary } from "../../utils/cloudinary";
+import { clearAuthCookies, setAuthCookies } from "../../utils/cookies";
+import { generateAccessToken, generateRefreshToken, verifyToken } from "../../utils/token";
 
 
 export const registerHandler = async (req: Request, res: Response, next: NextFunction) => {
@@ -108,7 +110,8 @@ export const loginHandler = async (req: Request, res: Response, next: NextFuncti
     const requestBody = req.body;
     if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
     const validateRequestData = validate(requestBody, loginSchema);
-    const data = await login(validateRequestData as ILoginInterface);
+    const { data, refreshToken, accessToken } = await login(validateRequestData as ILoginInterface);
+    await setAuthCookies(res, accessToken, refreshToken);
 
     return res.status(200).json({
       status: true,
@@ -181,9 +184,44 @@ export const updateProfilePictureHandler = async (req: Request, res: Response, n
     const uploaded = await uploadImageToCloudinary(file.buffer, "profile-pictures");
     const { url, public_id } = validate(uploaded, profilePictureSchema);
     const result = await updateProfilePicture({ id, image: { url, public_id } });
-    return res.status(200).json({ status: true, data: result });
+
+    return res.status(200).json({
+      status: true, data: result
+    });
   } catch (error) {
     logger.error("Error occurred while updating profile picture:", error);
     next(error);
+  }
+};
+
+
+export const refreshTokenHandler = async (req: Request, res: Response) => {
+  try {
+    const token = req.cookies?.refreshToken;
+
+    if (!token) {
+      return res.status(401).json({
+        success: false,
+        message: "Refresh token not found",
+      });
+    };
+
+    const decoded = await verifyToken(token)
+    const newAccessToken = generateAccessToken({ id: decoded.id });
+    const newRefreshToken = generateRefreshToken({ id: decoded.id });
+    await setAuthCookies(res, newAccessToken, newRefreshToken);
+
+    return res.status(200).json({
+      success: true,
+      message: "Token refreshed successfully",
+    });
+
+  } catch (error) {
+    clearAuthCookies(res);
+
+    return res.status(401).json({
+      success: false,
+      message: "Invalid or expired refresh token",
+    });
   }
 };
