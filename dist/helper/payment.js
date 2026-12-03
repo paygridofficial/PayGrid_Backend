@@ -7,13 +7,10 @@ exports.verifyPayment = exports.handlePayment = void 0;
 const axios_1 = __importDefault(require("axios"));
 const environment_1 = __importDefault(require("../config/environment"));
 const logger_1 = __importDefault(require("../utils/logger"));
-const processPaymentHeaders = () => ({
+const authHeaders = () => ({
     Authorization: `Bearer ${environment_1.default.kora.secretKey}`,
     "Content-Type": "application/json",
     Accept: "application/json",
-});
-const verifyPaymentHeaders = () => ({
-    Authorization: `Bearer ${environment_1.default.kora.secretKey}`,
 });
 const getErrorMessage = (error) => {
     if (axios_1.default.isAxiosError(error)) {
@@ -31,10 +28,7 @@ const handlePayment = async (payload) => {
         throw new Error("Payment gateway is not configured correctly.");
     }
     try {
-        const { data } = await axios_1.default.post(environment_1.default.kora.checkoutUrl, payload, {
-            headers: processPaymentHeaders(),
-            timeout: 15000,
-        });
+        const { data } = await axios_1.default.post(environment_1.default.kora.checkoutUrl, payload, { headers: authHeaders(), timeout: 15000 });
         return data;
     }
     catch (error) {
@@ -57,10 +51,7 @@ const verifyPayment = async (reference) => {
         throw new Error("Payment gateway verification is not configured correctly.");
     }
     try {
-        const { data } = await axios_1.default.get(`${environment_1.default.kora.verifyUrl}/${reference}`, {
-            headers: verifyPaymentHeaders(),
-            timeout: 15000,
-        });
+        const { data } = await axios_1.default.get(`${environment_1.default.kora.verifyUrl}/${encodeURIComponent(reference)}`, { headers: authHeaders(), timeout: 15000 });
         return data;
     }
     catch (error) {

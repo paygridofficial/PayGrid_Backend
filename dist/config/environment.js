@@ -56,8 +56,9 @@ const appSettings = {
     kora: {
         secretKey: normalizeEnvValue(process.env.KORA_SECRET_KEY),
         checkoutUrl: normalizeEnvValue(process.env.KORA_CHECKOUT_URL),
-        verifyUrl: normalizeEnvValue(process.env.KORA_VERIFY_URL)
-            || "https://api.korapay.com/merchant/api/v1/charges"
+        verifyUrl: normalizeEnvValue(process.env.KORA_VERIFY_URL),
+        payoutUrl: normalizeEnvValue(process.env.KORA_PAYOUT_URL),
+        refundUrl: normalizeEnvValue(process.env.KORA_REFUND_URL),
     },
     cloudinary: {
         cloudName: normalizeEnvValue(process.env.CLOUDINARY_CLOUD_NAME),

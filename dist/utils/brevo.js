@@ -158,6 +158,59 @@ class BrevoEmailService {
             tags: ["welcome-email", "registration-complete"],
         });
     }
+    async sendPaymentSuccessEmail(options) {
+        const safeName = (0, email_templates_1.escapeEmailHtml)(options.name?.trim() || "there");
+        const amount = formatMoney(options.amount, options.currency);
+        const subject = "Payment confirmed | PayGrid";
+        const htmlContent = (0, email_templates_1.buildEmailLayout)({
+            title: "Payment received",
+            previewText: "Your payment has been confirmed.",
+            eyebrow: "PAYMENT UPDATE",
+            bodyHtml: `
+        ${(0, email_templates_1.emailParagraph)(`Hello ${safeName},`)}
+        ${(0, email_templates_1.emailParagraph)("Your payment has been confirmed.")}
+        ${(0, email_templates_1.emailDetails)([
+                { label: "Amount", value: amount },
+                { label: "Reference", value: options.reference },
+            ])}
+        ${(0, email_templates_1.emailNotice)("No further payment action is needed. Keep this reference for your records.", "success")}
+      `,
+        });
+        return this.sendEmail({
+            to: [{ email: options.email, name: options.name }],
+            subject,
+            htmlContent,
+            textContent: `Hello ${options.name ?? "there"},\n\nYour payment has been confirmed. Amount: ${amount}. Reference: ${options.reference}.`,
+            tags: ["payment-success"],
+        });
+    }
+    async sendPaymentFailureEmail(options) {
+        const safeName = (0, email_templates_1.escapeEmailHtml)(options.name?.trim() || "there");
+        const amount = formatMoney(options.amount, options.currency);
+        const failureReason = options.failureReason?.trim();
+        const htmlContent = (0, email_templates_1.buildEmailLayout)({
+            title: "We couldn’t confirm your payment",
+            previewText: `Payment update for reference ${options.reference}.`,
+            eyebrow: "PAYMENT ATTENTION REQUIRED",
+            bodyHtml: `
+        ${(0, email_templates_1.emailParagraph)(`Hello ${safeName},`)}
+        ${(0, email_templates_1.emailParagraph)("We could not confirm your payment.")}
+        ${(0, email_templates_1.emailDetails)([
+                { label: "Amount", value: amount },
+                { label: "Reference", value: options.reference },
+                ...(failureReason ? [{ label: "Reason", value: failureReason }] : []),
+            ])}
+        ${(0, email_templates_1.emailNotice)("Please try again. If your account was debited, contact support and include the payment reference above.", "warning")}
+      `,
+        });
+        return this.sendEmail({
+            to: [{ email: options.email, name: options.name }],
+            subject: "Action needed: payment could not be confirmed",
+            htmlContent,
+            textContent: `Hello ${options.name ?? "there"},\n\nWe could not confirm your payment. Amount: ${amount}. Reference: ${options.reference}.${failureReason ? ` Reason: ${failureReason}.` : ""} If your account was debited, contact support.`,
+            tags: ["payment-failed"],
+        });
+    }
 }
 exports.BrevoEmailService = BrevoEmailService;
 exports.brevoEmailService = new BrevoEmailService();

@@ -5,7 +5,7 @@ import {
   IGatewayInitializeResponse,
   IGatewayPayload,
   IGatewayVerifyResponse,
-} from "../interface/payment.interface/payment";
+} from "../interface/business.interface/transaction";
 
 const authHeaders = () => ({
   Authorization: `Bearer ${appSettings.kora.secretKey}`,

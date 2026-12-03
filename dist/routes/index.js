@@ -6,7 +6,7 @@ Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const swagger_ui_express_1 = __importDefault(require("swagger-ui-express"));
 const swagger_1 = __importDefault(require("./swagger"));
-const registration_1 = __importDefault(require("./business.route/registration"));
+const auth_1 = __importDefault(require("./auth.route/auth"));
 const routes = () => {
     const router = (0, express_1.Router)();
     router.get("/", (req, res) => {
@@ -15,7 +15,7 @@ const routes = () => {
             message: "PayGrid API is healthy",
         });
     });
-    router.use("/api/v1", (0, registration_1.default)());
+    router.use("/api/v1", (0, auth_1.default)());
     router.use("/api-docs", swagger_ui_express_1.default.serve, swagger_ui_express_1.default.setup(swagger_1.default));
     router.all("/*splat", (req, res) => {
         res.status(404).json({
