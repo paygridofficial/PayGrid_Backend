@@ -116,6 +116,7 @@ export const loginHandler = async (req: Request, res: Response, next: NextFuncti
     return res.status(200).json({
       status: true,
       message: "Login successful.",
+      accessToken,
       data
     });
   } catch (error) {

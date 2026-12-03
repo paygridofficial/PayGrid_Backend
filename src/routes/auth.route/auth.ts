@@ -11,11 +11,11 @@ const registrationRoutes = (): Router => {
   router.post("/auth/reset", auth.resetPasswordHandler);
   router.post("/auth/resend-otp", auth.resendOtpHandler);
   router.post("/auth/login", auth.loginHandler);
+  router.get("/auth/refresh", authenticate, auth.refreshTokenHandler);
   router.get("/auth/:id", auth.getOneHandler);
   router.get("/auth", auth.getAllHandler);
   router.patch("/auth/password", authenticate, auth.updatePasswordHandler);
   router.patch("/auth/profile", profileImageUpload.single("image"), requireFiles(), authenticate, auth.updateProfilePictureHandler);
-  router.get("/auth/refresh", authenticate, auth.refreshTokenHandler);
   return router;
 };
 

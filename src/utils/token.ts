@@ -20,7 +20,7 @@ export function generateRefreshToken(payload: TokenPayload): string {
 
   return jwt.sign(payload, secret, {
     algorithm: JWT_ALGORITHM,
-    expiresIn: "2h" as SignOptions["expiresIn"],
+    expiresIn: "7d" as SignOptions["expiresIn"],
   });
 }
 
