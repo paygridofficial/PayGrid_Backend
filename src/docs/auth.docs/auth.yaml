@@ -1,0 +1,490 @@
+openapi: 3.0.0
+info:
+  title: PayGrid API
+  version: 1.0.0
+  description: PayGrid business authentication endpoints
+tags:
+  - name: Business Auth
+    description: Registration, verification, login, OTP resend, password management, profile updates, and account lookup
+
+paths:
+  /auth/register:
+    post:
+      tags:
+        - Business Auth
+      summary: Register a business
+      description: Creates the account and emails a 10-minute OTP. If the email or phone belongs to an unverified account, that account is updated and a new OTP is sent.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/RegisterRequest"
+      responses:
+        "201":
+          description: Business registered successfully. Proceed to verify email.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+
+  /auth/verify:
+    post:
+      tags:
+        - Business Auth
+      summary: Verify email with OTP
+      description: Verifies the business email using the OTP sent via email and sends a welcome email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/VerifyRequest"
+      responses:
+        "200":
+          description: Email verified successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+
+  /auth/forget:
+    post:
+      tags:
+        - Business Auth
+      summary: Request a password reset OTP
+      description: Generates a 10-minute OTP and sends a password reset email to the registered business email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgetRequest"
+      responses:
+        "200":
+          description: Reset password requested. Otp has been sent to email.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+
+  /auth/reset:
+    post:
+      tags:
+        - Business Auth
+      summary: Resend OTP to email
+      description: Generates a fresh 10-minute OTP and sends it to the business email.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ForgetRequest"
+      responses:
+        "200":
+          description: Otp has been sent to email.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+
+  /auth/resend-otp:
+    post:
+      tags:
+        - Business Auth
+      summary: Reset password
+      description: Updates the business account password with a newly hashed password.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ResetRequest"
+      responses:
+        "200":
+          description: Password has been reset.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+
+  /auth/password:
+    patch:
+      tags:
+        - Business Auth
+      summary: Change password
+      description: Changes the authenticated business account password after verifying the current password.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/ChangePasswordRequest"
+      responses:
+        "200":
+          description: Password changed successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+
+  /auth/login:
+    post:
+      tags:
+        - Business Auth
+      summary: Login
+      description: Authenticates a verified business and returns a JWT token along with business profile details.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/LoginRequest"
+      responses:
+        "200":
+          description: Login successful.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/LoginResponse"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+
+  /auth/profile:
+    put:
+      tags:
+        - Business Auth
+      summary: Business profile update
+      description: Updates editable business profile fields (name, phone_number, address). Email cannot be updated.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/UpdateProfileRequest"
+      responses:
+        "200":
+          description: Business profile updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessDetailResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "409":
+          $ref: "#/components/responses/Error"
+    patch:
+      tags:
+        - Business Auth
+      summary: Profile picture
+      description: Uploads and updates the authenticated business's profile picture.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/UpdateProfilePictureRequest"
+      responses:
+        "200":
+          description: Profile picture updated successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessDetailResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+
+  /auth:
+    get:
+      tags:
+        - Business Auth
+      summary: Get all business accounts
+      description: Fetches a list of all business accounts (subject to authorization rules).
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Business accounts fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessListResponse"
+        "401":
+          $ref: "#/components/responses/Error"
+        "403":
+          $ref: "#/components/responses/Error"
+
+  /auth/{id}:
+    get:
+      tags:
+        - Business Auth
+      summary: Get business account by ID
+      description: Fetches a single business account by its ID.
+      parameters:
+        - in: path
+          name: id
+          required: true
+          schema:
+            type: string
+          description: Business account ID
+      responses:
+        "200":
+          description: Business account fetched successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/BusinessDetailResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    RegisterRequest:
+      type: object
+      required:
+        - name
+        - email
+        - phone_number
+        - address
+        - password
+      properties:
+        name:
+          type: string
+          example: "Acme Ltd"
+        email:
+          type: string
+          format: email
+          example: "owner@acme.com"
+        phone_number:
+          type: string
+          example: "08012345678"
+        address:
+          type: string
+          example: "12 Marina Street, Lagos"
+        password:
+          type: string
+          format: password
+
+    VerifyRequest:
+      type: object
+      required:
+        - email
+        - otp
+      properties:
+        email:
+          type: string
+          format: email
+          example: "owner@acme.com"
+        otp:
+          type: string
+          example: "123456"
+
+    ForgetRequest:
+      type: object
+      required:
+        - email
+      properties:
+        email:
+          type: string
+          format: email
+          example: "owner@acme.com"
+
+    ResetRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: "owner@acme.com"
+        password:
+          type: string
+          format: password
+
+    ChangePasswordRequest:
+      type: object
+      required:
+        - currentPassword
+        - newPassword
+      properties:
+        currentPassword:
+          type: string
+          format: password
+        newPassword:
+          type: string
+          format: password
+
+    UpdateProfileRequest:
+      type: object
+      description: Only non-immutable fields can be updated (email is excluded).
+      properties:
+        name:
+          type: string
+          example: "Acme Holdings Ltd"
+        phone_number:
+          type: string
+          example: "08098765432"
+        address:
+          type: string
+          example: "24 Adeola Odeku Street, Victoria Island, Lagos"
+
+    UpdateProfilePictureRequest:
+      type: object
+      required:
+        - image
+      properties:
+        image:
+          type: string
+          format: binary
+          description: Image file (JPEG, PNG, WebP)
+
+    LoginRequest:
+      type: object
+      required:
+        - email
+        - password
+      properties:
+        email:
+          type: string
+          format: email
+          example: "owner@acme.com"
+        password:
+          type: string
+          format: password
+
+    SuccessResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        status:
+          type: string
+          example: "error"
+        message:
+          type: string
+
+    BusinessImage:
+      type: object
+      properties:
+        url:
+          type: string
+          nullable: true
+        public_id:
+          type: string
+          nullable: true
+
+    BusinessProfile:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        email:
+          type: string
+          format: email
+        phone_number:
+          type: string
+        address:
+          type: string
+        image:
+          $ref: "#/components/schemas/BusinessImage"
+        isVerified:
+          type: boolean
+        isActivated:
+          type: boolean
+        role:
+          type: string
+
+    LoginResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Login successful."
+        data:
+          type: object
+          properties:
+            token:
+              type: string
+            business:
+              $ref: "#/components/schemas/BusinessProfile"
+
+    BusinessDetailResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        data:
+          $ref: "#/components/schemas/BusinessProfile"
+
+    BusinessListResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: "#/components/schemas/BusinessProfile"
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

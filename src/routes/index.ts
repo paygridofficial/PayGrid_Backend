@@ -1,7 +1,7 @@
 import { Router, Request, Response } from "express";
 import swaggerUi from "swagger-ui-express";
 import swaggerDocument from "./swagger";
-import registrationRoutes from "./business.route/registration";
+import registrationRoutes from "./auth.route/auth";
 
 const routes = (): Router => {
   const router = Router();

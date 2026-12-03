@@ -1,0 +1,28 @@
+import { Schema, model } from "mongoose";
+import { IPaymentInterface, PAYMENT_NOTIFICATION_STATUSES, PAYMENT_STATUSES } from "../../interface/business.interface/transaction";
+
+const paymentSchema = new Schema<IPaymentInterface>({
+  businessId: { type: Schema.Types.ObjectId, required: true, index: true },
+  client_name: { type: String, required: true, trim: true },
+  client_email: { type: String, required: true, trim: true, lowercase: true, index: true },
+  amount: { type: Number, required: true, min: 1 },
+  currency: { type: String, required: true, trim: true },
+  reference: { type: String, required: true, unique: true, trim: true },
+  status: { type: String, required: true, enum: PAYMENT_STATUSES, default: "pending" },
+  gatewayStatus: { type: String, trim: true },
+  failureReason: { type: String, trim: true },
+  paidAt: { type: Date },
+  emailNotificationStatus: { type: String, required: true, enum: PAYMENT_NOTIFICATION_STATUSES, default: "pending" },
+  lastNotifiedPaymentStatus: { type: String, enum: ["successful", "failed"] },
+  notificationSentAt: { type: Date },
+  emailNotificationError: { type: String, trim: true }
+}, {
+  timestamps: true,
+  versionKey: false
+});
+
+paymentSchema.index({ businessId: 1, status: 1, createdAt: -1 });
+
+const paymentModel = model<IPaymentInterface>("payments", paymentSchema);
+
+export default paymentModel;

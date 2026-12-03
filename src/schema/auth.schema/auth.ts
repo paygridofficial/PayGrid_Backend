@@ -1,0 +1,74 @@
+import z from "zod";
+
+export const registerSchema = z.object({
+  name: z.string().min(3, "First name must be at least 3 characters"),
+  email: z.string().email("Enter a valid email"),
+  address: z.string().min(10, "Address must be at least 10 characters"),
+  phone_number: z.string().regex(/^0[789][01]\d{8}$/, "Enter a valid phone-number"),
+  password: z.string()
+    .min(8, "New password must be at least 8 characters")
+    .regex(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{8,}$/,
+      "Password must contain at least one uppercase letter, one lowercase letter, and one number"
+    )
+});
+
+export const resetPasswordSchema = z.object({
+  email: z.string().email("Enter a valid email"),
+  password: z.string()
+    .min(8, "New password must be at least 8 characters")
+    .regex(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{8,}$/,
+      "Password must contain at least one uppercase letter, one lowercase letter, and one number"
+    )
+});
+
+export const verifyOtpSchema = z.object({
+  email: z.string().email("Enter a valid email"),
+  otp: z.string().length(6, "OTP must be 6 characters long")
+});
+
+export const forgetPasswordSchema = z.object({
+  email: z.string().email("Enter a valid email"),
+});
+
+export const updatePasswordSchema = z.object({
+  currentPassword: z.string()
+    .min(8, "New password must be at least 8 characters")
+    .regex(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{8,}$/,
+      "Password must contain at least one uppercase letter, one lowercase letter, and one number"
+    ),
+  newPassword: z.string()
+    .min(8, "New password must be at least 8 characters")
+    .regex(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{8,}$/,
+      "Password must contain at least one uppercase letter, one lowercase letter, and one number"
+    )
+});
+
+export const resendOtpSchema = z.object({
+  email: z.string().email("Enter a valid email"),
+});
+
+export const loginSchema = z.object({
+  email: z.string().email("Enter a valid email"),
+  password: z.string().min(1, "Password is required"),
+});
+
+export const changePasswordSchema = z.object({
+  studentId: z.string().min(1, "Student ID is required"),
+  email: z.string().email("Enter a valid email"),
+  oldPassword: z.string().min(1, "Current password is required"),
+  newPassword: z.string()
+    .min(8, "New password must be at least 8 characters")
+    .regex(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{8,}$/,
+      "New password must contain at least one uppercase letter, one lowercase letter, and one number"
+    )
+});
+
+export const profilePictureSchema = z.object({
+  url: z.string().trim().min(1, "Photo URL is required"),
+  public_id: z.string().trim().min(1, "Photo public ID is required"),
+});

@@ -1,7 +1,7 @@
 import type { NextFunction, Request, Response } from "express";
 import appSettings from "../config/environment";
 import { verifyToken } from "../utils/token";
-import businessModel from "../models/business.model/registration";
+import businessModel from "../models/auth.model/auth";
 
 const httpError = (message: string, statusCode: number) => {
   const error = new Error(message) as Error & { statusCode: number };

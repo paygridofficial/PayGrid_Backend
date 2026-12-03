@@ -5,13 +5,13 @@ import path from "path";
 type Tag = { name: string; description?: string };
 
 const resolveSwaggerPath = (fileName: string): string => {
-  const sourcePath = path.resolve(process.cwd(), "src", "docs", "business", fileName);
-  const buildPath = path.resolve(__dirname, "..", "docs", "business", fileName);
+  const sourcePath = path.resolve(process.cwd(), "src", "docs", "auth.docs", fileName);
+  const buildPath = path.resolve(__dirname, "..", "docs", "auth.docs", fileName);
 
   return fs.existsSync(sourcePath) ? sourcePath : buildPath;
 };
 
-const businessRegDoc = YAML.load(resolveSwaggerPath("registration.yaml"));
+const authDocs = YAML.load(resolveSwaggerPath("auth.yaml"));
 
 const mergeUniqueTags = (...tagGroups: Array<Tag[] | undefined>): Tag[] => {
   const tagMap = new Map<string, Tag>();
@@ -28,8 +28,8 @@ const mergeUniqueTags = (...tagGroups: Array<Tag[] | undefined>): Tag[] => {
 };
 
 const mergedDoc = {
-  openapi: businessRegDoc.openapi ?? "3.0.0",
-  info: businessRegDoc.info ?? {
+  openapi: authDocs.openapi ?? "3.0.0",
+  info: authDocs.info ?? {
     title: "PayGrid API",
     version: "1.0.0",
     description: "PayGrid API documentation",
@@ -39,21 +39,21 @@ const mergedDoc = {
     { url: "http://localhost:5173/api/v1", description: "Local development server" },
   ],
   paths: {
-    ...businessRegDoc.paths,
+    ...authDocs.paths,
   },
-  tags: mergeUniqueTags(businessRegDoc.tags),
+  tags: mergeUniqueTags(authDocs.tags),
   components: {
     schemas: {
-      ...businessRegDoc.components?.schemas,
+      ...authDocs.components?.schemas,
     },
     responses: {
-      ...businessRegDoc.components?.responses,
+      ...authDocs.components?.responses,
     },
     securitySchemes: {
-      ...businessRegDoc.components?.securitySchemes,
+      ...authDocs.components?.securitySchemes,
     },
     parameters: {
-      ...businessRegDoc.components?.parameters,
+      ...authDocs.components?.parameters,
     },
   },
 };
