@@ -9,6 +9,7 @@ import { email } from "zod";
 import { generateToken } from "../../utils/token";
 import { TokenPayload } from "../../interface/token.interface/token";
 import { businessRepository } from "../../repositories/auth.repo/auth";
+import { deleteImageFromCloudinary } from "../../utils/cloudinary";
 
 
 export const registerBusiness = async (request: IBusinessRegistrationInterface) => {
@@ -93,10 +94,31 @@ export const updatePassword = async (request: IUpdatePasswordInterface) => {
 
 export const updateProfilePicture = async (request: IUpdateProfilePictureInterface) => {
   const business = await businessRepository.findById(request.id);
-  if (!business) throw new Error("Account does not exist.");
-  await businessRepository.update(request.id, { image: request.image });
-  logger.info(`Profile picture updated successfully`);
-  return 'Profile picture updated successfully';
+
+  if (!business) {
+    await deleteImageFromCloudinary(request.image.public_id);
+    throw new Error("Account does not exist.");
+  }
+
+  const oldPublicId = business.image?.public_id;
+
+  try {
+    await businessRepository.update(request.id, { image: request.image });
+  } catch (error) {
+    await deleteImageFromCloudinary(request.image.public_id);
+    throw error;
+  }
+
+  if (oldPublicId && oldPublicId !== request.image.public_id) {
+    try {
+      await deleteImageFromCloudinary(oldPublicId);
+    } catch (error) {
+      logger.error("Failed to delete old profile picture:", error);
+    }
+  }
+
+  logger.info("Profile picture updated successfully");
+  return "Profile picture updated successfully";
 };
 
 
