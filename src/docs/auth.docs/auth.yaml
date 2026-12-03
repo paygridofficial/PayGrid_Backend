@@ -5,7 +5,7 @@ info:
   description: PayGrid business authentication endpoints
 tags:
   - name: Business Auth
-    description: Registration, verification, login, OTP resend, password management, profile updates, and account lookup
+    description: Registration, verification, login, token refresh, OTP resend, password management, profile updates, and account lookup
 
 paths:
   /auth/register:
@@ -169,6 +169,35 @@ paths:
           $ref: "#/components/responses/Error"
         "403":
           $ref: "#/components/responses/Error"
+
+  /auth/refresh:
+    get:
+      tags:
+        - Business Auth
+      summary: Refresh access and refresh tokens
+      description: Validates the `refreshToken` HTTP cookie, issues new access and refresh tokens via auth cookies, and returns a confirmation message. Clears auth cookies on invalid or expired refresh token.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: cookie
+          name: refreshToken
+          required: true
+          schema:
+            type: string
+          description: Refresh token stored in HTTP cookies
+      responses:
+        "200":
+          description: Token refreshed successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshTokenResponse"
+        "401":
+          description: Refresh token not found or invalid/expired refresh token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RefreshTokenErrorResponse"
 
   /auth/profile:
     put:
@@ -389,6 +418,26 @@ components:
         password:
           type: string
           format: password
+
+    RefreshTokenResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Token refreshed successfully"
+
+    RefreshTokenErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: "Invalid or expired refresh token"
 
     SuccessResponse:
       type: object
