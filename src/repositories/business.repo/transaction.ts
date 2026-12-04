@@ -37,6 +37,7 @@ class TransactionRepository {
     await transactionModel.updateOne({ reference }, { $set: { checkoutUrl } }).exec();
   }
 
+  // Only removes a record that is still pending, never one that was paid
   async deletePendingByReference(reference: string): Promise<void> {
     await transactionModel.deleteOne({ reference, status: "pending" }).exec();
   }

@@ -21,8 +21,6 @@ import { toTitleCase } from "../../helper/titleCase";
 const statusError = (message: string, statusCode: number) =>
   Object.assign(new Error(message), { statusCode });
 
-const toKobo = (naira: number): number => Math.round(naira * 100);
-
 export class TransactionService {
   private buildVerificationResponse(record: ITransactionInterface): IPaymentVerificationResponse {
     return {
@@ -128,9 +126,9 @@ export class TransactionService {
         amount,
         currency: request.currency,
         reference,
+        item: request.item,
         status: "pending",
         gatewayStatus: "pending",
-        item: request.item
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {
@@ -173,8 +171,7 @@ export class TransactionService {
       );
 
       if (!updated) return false;
-
-      await walletRepository.creditPending(updated.businessId.toString(), toKobo(updated.amount), session);
+      await walletRepository.creditPending(updated.businessId.toString(), updated.amount, session);
       return true;
     });
 

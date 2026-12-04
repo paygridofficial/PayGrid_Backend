@@ -10,26 +10,22 @@ const transactionSchema = new Schema<ITransactionInterface>({
   reference: { type: String, required: true, unique: true, trim: true },
   delivery_code: { type: String, trim: true },
   trackingId: { type: String, trim: true },
+  item: {
+    name: { type: String, trim: true },
+    description: { type: String, trim: true },
+    quantity: { type: Number },
+    unit_price: { type: Number },
+    pictures: [{ _id: false, url: String, public_id: String }],
+  },
+  checkoutUrl: { type: String, trim: true },
   status: { type: String, required: true, enum: PAYMENT_STATUSES, default: "pending" },
   gatewayStatus: { type: String, trim: true },
-  checkoutUrl: { type: String, trim: true },
   failureReason: { type: String, trim: true },
   paidAt: { type: Date },
   emailNotificationStatus: { type: String, required: true, enum: PAYMENT_NOTIFICATION_STATUSES, default: "pending" },
   lastNotifiedPaymentStatus: { type: String, enum: ["successful", "failed"] },
   notificationSentAt: { type: Date },
-  emailNotificationError: { type: String, trim: true },
-  item: {
-    name: { type: String, trim: true, uppercase: true },
-    description: { type: String, trim: true },
-    quantity: { type: Number, min: 1 },
-    unit_price: { type: Number },
-    pictures: [{
-      _id: false,
-      url: { type: String, required: true },
-      public_id: { type: String, required: true }
-    }],
-  },
+  emailNotificationError: { type: String, trim: true }
 }, {
   timestamps: true,
   versionKey: false

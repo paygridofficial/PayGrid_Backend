@@ -1,12 +1,16 @@
 import { type Request, type Response, type NextFunction } from "express";
-import { paymentLinkService } from "../../services/business.sevice/paymentLink";
-import { createLinkSchema, payLinkSchema } from "../../schema/business.schema/transaction";
+import { deleteImageFromCloudinary, uploadImagesToCloudinary, type UploadedImage } from "../../utils/cloudinary";
+import logger from "../../utils/logger";
 import { getParamString } from "../../helper/params";
 import validate from "../../middlewares/validation";
-import logger from "../../utils/logger";
-import { IPaymentVerifyRequest, IPaymentWebhookPayload } from "../../interface/business.interface/transaction";
+import { createLinkSchema } from "../../schema/business.schema/paymentLink";
+import { paymentLinkService } from "../../services/business.sevice/paymentLink";
+import { payLinkSchema } from "../../schema/business.schema/transaction";
+import { IPaymentWebhookPayload } from "../../interface/business.interface/transaction";
+import { isValidKoraSignature } from "../../helper/kora";
 import { transactionService } from "../../services/business.sevice/transaction";
-import { paymentService } from "../../services/business.sevice/payment";
+
+const PRODUCT_FOLDER = "paygrid/products";
 
 const getReference = (req: Request): string => {
   const ref = req.query.ref;
@@ -17,16 +21,33 @@ const getReference = (req: Request): string => {
 export const createTransactionLinkHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const businessId = getParamString(req.user?.id, "id");
-    const requestBody = req.body;
-    if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
-    const validateRequestData = validate(requestBody, createLinkSchema);
-    const data = await paymentLinkService.create({ businessId, ...validateRequestData });
+    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    const fields = validate(req.body, createLinkSchema);
 
-    return res.status(201).json({
-      status: true,
-      message: "Payment link created successfully.",
-      data
-    });
+    let pictures: UploadedImage[] = [];
+    try {
+      pictures = await uploadImagesToCloudinary(files, PRODUCT_FOLDER);
+
+      const data = await paymentLinkService.create({
+        businessId,
+        item: {
+          name: fields.name,
+          description: fields.description,
+          quantity: fields.quantity,
+          unit_price: fields.unit_price,
+          pictures,
+        },
+      });
+
+      return res.status(201).json({
+        status: true,
+        message: "Payment link created successfully.",
+        data
+      });
+    } catch (error) {
+      await Promise.allSettled(pictures.map((picture) => deleteImageFromCloudinary(picture.public_id)));
+      throw error;
+    }
   } catch (error) {
     logger.error("Error occurred while creating payment link:", error);
     next(error);
@@ -65,13 +86,41 @@ export const payTransactionLinkHandler = async (req: Request, res: Response, nex
   }
 };
 
+const HANDLED_EVENTS = new Set(["charge.success", "charge.failed"]);
+
+const NON_RETRYABLE_MESSAGES = new Set([
+  "Transaction record not found.",
+  "Payment amount does not match the transaction.",
+]);
 
 export const webhookHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const requestBody = req.body as IPaymentWebhookPayload;
+
     if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
     if (!requestBody.data?.reference || !requestBody.event) throw new Error("Invalid webhook payload");
-    await transactionService.processWebhook(requestBody);
+
+    if (!isValidKoraSignature(requestBody.data, req.header("x-korapay-signature"))) {
+      logger.warn("Webhook rejected: invalid signature.", { correlationId: req.correlationId });
+      return res.status(401).json({ status: false, message: "Invalid signature" });
+    }
+
+    if (!HANDLED_EVENTS.has(requestBody.event)) {
+      return res.status(200).json({ status: true, message: "Event ignored", correlationId: req.correlationId });
+    }
+
+    try {
+      await transactionService.processWebhook(requestBody);
+    } catch (error) {
+      if (error instanceof Error && NON_RETRYABLE_MESSAGES.has(error.message)) {
+        logger.warn("Webhook acknowledged without processing.", {
+          reference: requestBody.data.reference,
+          reason: error.message,
+        });
+        return res.status(200).json({ status: true, message: "Webhook acknowledged", correlationId: req.correlationId });
+      }
+      throw error;
+    }
 
     return res.json({
       status: true,
@@ -84,16 +133,19 @@ export const webhookHandler = async (req: Request, res: Response, next: NextFunc
   }
 };
 
-
 export const verifyPaymentHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const reference = req.query.reference;
-    if (typeof reference !== "string" || !reference.trim()) throw new Error("Reference not found");
-    const data = await paymentService.verify(reference);
+    if (typeof reference !== "string" || reference.trim().length === 0) {
+      throw new Error("Payment reference is required.");
+    }
+
+    const result = await transactionService.confirmPayment(reference.trim(), "verify");
 
     return res.status(200).json({
       status: true,
-      message: "Payment verified successfully",
+      message: "Payment verification completed.",
+      data: result,
     });
   } catch (error) {
     logger.error("Error occurred while verifying payment:", error);

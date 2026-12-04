@@ -5,9 +5,9 @@ import logger from "../../utils/logger";
 import { validate } from "../../middlewares/validation";
 import { registerBusiness, forgetPassword, verifyEmail, resetPassword, login, getOne, getAll, updatePassword, updateProfilePicture, resendOtp } from "../../services/auth.service/auth";
 import { getParamString } from "../../helper/params";
-import { uploadImageToCloudinary } from "../../utils/cloudinary";
 import { clearAuthCookies, setAuthCookies } from "../../utils/cookies";
 import { generateAccessToken, generateRefreshToken, verifyToken } from "../../utils/token";
+import { uploadImageToCloudinary } from "../../utils/cloudinary";
 
 
 export const registerHandler = async (req: Request, res: Response, next: NextFunction) => {

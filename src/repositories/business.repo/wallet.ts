@@ -22,11 +22,11 @@ class WalletRepository {
     return walletModel.findByIdAndUpdate(id, { $set: data }, { new: true });
   }
 
-  async creditPending(businessId: string, amountKobo: number, session?: ClientSession) {
+  async creditPending(businessId: string, amount: number, session?: ClientSession) {
     return walletModel
       .findOneAndUpdate(
         { businessId },
-        { $inc: { pendingBalance: amountKobo } },
+        { $inc: { pendingBalance: amount } },
         { new: true, upsert: true, session }
       )
       .exec();

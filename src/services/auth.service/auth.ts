@@ -9,9 +9,9 @@ import { email } from "zod";
 import { generateAccessToken, generateRefreshToken } from "../../utils/token";
 import { TokenPayload } from "../../interface/token.interface/token";
 import { businessRepository } from "../../repositories/auth.repo/auth";
-import { deleteImageFromCloudinary } from "../../utils/cloudinary";
 import { createWallet } from "../business.sevice/wallet";
 import { walletRepository } from "../../repositories/business.repo/wallet";
+import { deleteImageFromCloudinary } from "../../utils/cloudinary";
 
 
 export const registerBusiness = async (request: IBusinessRegistrationInterface) => {

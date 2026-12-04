@@ -34,8 +34,8 @@ export class PaymentService {
     const redirectUrl = appSettings.api.redirectUrl.replace(/\/+$/, "");
 
     return {
-      redirectUrl: `${redirectUrl}/transactions/verify`,
-      notificationUrl: `${baseApiUrl}/api/v1/transactions/webhook`,
+      redirectUrl: `${redirectUrl}/verifypayment`,
+      notificationUrl: `${baseApiUrl}/api/v1/payments/webhook`,
     };
   }
 

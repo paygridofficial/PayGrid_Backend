@@ -1,19 +1,10 @@
 import { z } from "zod";
 
 export const createLinkSchema = z.object({
-  item: z.object({
-    name: z.string().trim().min(2, "Name must be at least 2 characters").max(120, "Name is too long"),
-    description: z.string().trim().min(10, "Description must be at least 10 characters").max(120, "Description is too long"),
-    quantity: z.number().int("Quantity must be a whole number").min(1, "Minimum amount is 1"),
-    unit_price: z.number().int("Unit price must be a whole number").min(1, "Minimum unit price is 1"),
-    pictures: z.array(
-      z.object({
-        url: z.string().url("Invalid picture URL"),
-        public_id: z.string().min(1, "Picture public ID is required"),
-      })
-    )
-  }),
-  amount: z.number().int("Amount must be a whole number").min(2000, "Minimum amount is 2000").max(10_000_000, "Amount is too large"),
+  name: z.string().trim().min(2, "Product name must be at least 2 characters").max(120, "Product name is too long"),
+  description: z.string().trim().max(1000, "Description is too long").default(""),
+  quantity: z.coerce.number().int("Quantity must be a whole number").min(1, "Quantity must be at least 1").max(1000, "Quantity is too large"),
+  unit_price: z.coerce.number().positive("Unit price must be greater than zero"),
 });
 
 export const payLinkSchema = z.object({
