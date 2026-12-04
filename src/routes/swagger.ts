@@ -25,7 +25,7 @@ const resolveSwaggerPath = (fileName: string): string => {
 
 const authDocs = YAML.load(resolveSwaggerPath("auth.yaml")) ?? {};
 const kycDocs = YAML.load(resolveSwaggerPath("kyc.yaml")) ?? {};
-// const paymentDocs = YAML.load(resolveSwaggerPath("payment.yaml")) ?? {};
+const transactionDocs = YAML.load(resolveSwaggerPath("transaction.yaml")) ?? {};
 
 const mergeUniqueTags = (...tagGroups: Array<Tag[] | undefined>): Tag[] => {
   const tagMap = new Map<string, Tag>();
@@ -55,33 +55,33 @@ const mergedDoc = {
   paths: {
     ...authDocs.paths,
     ...kycDocs.paths,
-    // ...paymentDocs.paths,
+    ...transactionDocs.paths,
   },
   tags: mergeUniqueTags(
     authDocs.tags,
-    kycDocs.tags
-    // paymentDocs.tags
+    kycDocs.tags,
+    transactionDocs.tags
   ),
   components: {
     schemas: {
       ...authDocs.components?.schemas,
       ...kycDocs.components?.schemas,
-      // ...paymentDocs.components?.schemas,
+      ...transactionDocs.components?.schemas,
     },
     responses: {
       ...authDocs.components?.responses,
       ...kycDocs.components?.responses,
-      // ...paymentDocs.components?.responses,
+      ...transactionDocs.components?.responses,
     },
     securitySchemes: {
       ...authDocs.components?.securitySchemes,
       ...kycDocs.components?.securitySchemes,
-      // ...paymentDocs.components?.securitySchemes,
+      ...transactionDocs.components?.securitySchemes,
     },
     parameters: {
       ...authDocs.components?.parameters,
       ...kycDocs.components?.parameters,
-      // ...paymentDocs.components?.parameters,
+      ...transactionDocs.components?.parameters,
     },
   },
 };

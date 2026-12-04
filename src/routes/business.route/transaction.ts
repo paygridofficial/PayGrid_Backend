@@ -8,7 +8,7 @@ const kycRoutes = (): Router => {
   router.get("/transactions/links", transaction.getTransactionLinkHandler);
   router.post("/transactions/links/pay", transaction.payTransactionLinkHandler);
   router.post("/transactions/webhook", transaction.webhookHandler);
-  router.post("/transactions/verify", transaction.verifyPaymentHandler);
+  router.get("/transactions/verify", transaction.verifyPaymentHandler);
   return router;
 };
 
