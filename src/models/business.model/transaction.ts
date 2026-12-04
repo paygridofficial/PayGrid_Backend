@@ -1,13 +1,15 @@
 import { Schema, model } from "mongoose";
-import { IPaymentInterface, PAYMENT_NOTIFICATION_STATUSES, PAYMENT_STATUSES } from "../../interface/business.interface/transaction";
+import { ITransactionInterface, PAYMENT_NOTIFICATION_STATUSES, PAYMENT_STATUSES } from "../../interface/business.interface/transaction";
 
-const paymentSchema = new Schema<IPaymentInterface>({
+const transactionSchema = new Schema<ITransactionInterface>({
   businessId: { type: Schema.Types.ObjectId, required: true, index: true },
   client_name: { type: String, required: true, trim: true },
   client_email: { type: String, required: true, trim: true, lowercase: true, index: true },
   amount: { type: Number, required: true, min: 1 },
   currency: { type: String, required: true, trim: true },
   reference: { type: String, required: true, unique: true, trim: true },
+  delivery_code: { type: String, trim: true },
+  trackingId: { type: String, trim: true },
   status: { type: String, required: true, enum: PAYMENT_STATUSES, default: "pending" },
   gatewayStatus: { type: String, trim: true },
   failureReason: { type: String, trim: true },
@@ -21,8 +23,13 @@ const paymentSchema = new Schema<IPaymentInterface>({
   versionKey: false
 });
 
-paymentSchema.index({ businessId: 1, status: 1, createdAt: -1 });
+transactionSchema.index({ businessId: 1, status: 1, createdAt: -1 });
 
-const paymentModel = model<IPaymentInterface>("payments", paymentSchema);
+transactionSchema.index(
+  { trackingId: 1 },
+  { unique: true, partialFilterExpression: { trackingId: { $type: "string" } } }
+);
 
-export default paymentModel;
+const transactionModel = model<ITransactionInterface>("transactions", transactionSchema);
+
+export default transactionModel;

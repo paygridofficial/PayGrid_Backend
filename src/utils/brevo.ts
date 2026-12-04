@@ -1,7 +1,7 @@
 import { SendSmtpEmail, TransactionalEmailsApi, TransactionalEmailsApiApiKeys, } from "@getbrevo/brevo";
 import appSettings from "../config/environment";
 import logger from "../utils/logger";
-import { BRAND_NAME, buildEmailLayout, emailButton, emailDetails, emailFallbackLink, emailNotice, emailOtpCode, emailParagraph, escapeEmailHtml, SUPPORT_EMAIL, } from "../helper/email-templates";
+import { BRAND_NAME, buildEmailLayout, emailDetails, emailNotice, emailOtpCode, emailParagraph, escapeEmailHtml, SUPPORT_EMAIL, } from "../helper/email-templates";
 
 export interface EmailRecipient {
   email: string;
@@ -189,12 +189,14 @@ export class BrevoEmailService {
     });
   }
 
-    async sendPaymentSuccessEmail(options: {
+  async sendPaymentSuccessEmail(options: {
     email: string;
     name?: string;
     amount: number;
     currency: string;
     reference: string;
+    trackingId: string;
+    deliveryCode: string;
   }): Promise<EmailSendResult> {
     const safeName = escapeEmailHtml(options.name?.trim() || "there");
     const amount = formatMoney(options.amount, options.currency);
@@ -205,12 +207,16 @@ export class BrevoEmailService {
       eyebrow: "PAYMENT UPDATE",
       bodyHtml: `
         ${emailParagraph(`Hello ${safeName},`)}
-        ${emailParagraph("Your payment has been confirmed.")}
+        ${emailParagraph("Your payment has been confirmed. The money is now held safely by PayGrid and will only be released to the seller after you receive your order.")}
         ${emailDetails([
           { label: "Amount", value: amount },
           { label: "Reference", value: options.reference },
+          { label: "Tracking ID", value: options.trackingId },
         ])}
-        ${emailNotice("No further payment action is needed. Keep this reference for your records.", "success")}
+        ${emailParagraph("Your delivery code:")}
+        ${emailOtpCode(options.deliveryCode)}
+        ${emailNotice("Keep this code private. Only give it to the rider when the item is with you and you have checked that it is exactly what you ordered. Once the seller enters the code, your payment is released.", "warning")}
+        ${emailParagraph("Use your tracking ID on the Track my order page to see the status of your order.", "font-size: 14px;")}
       `,
     });
 
@@ -218,8 +224,43 @@ export class BrevoEmailService {
       to: [{ email: options.email, name: options.name }],
       subject,
       htmlContent,
-      textContent: `Hello ${options.name ?? "there"},\n\nYour payment has been confirmed. Amount: ${amount}. Reference: ${options.reference}.`,
+      textContent: `Hello ${options.name ?? "there"},\n\nYour payment has been confirmed. Amount: ${amount}. Reference: ${options.reference}. Tracking ID: ${options.trackingId}. Delivery code: ${options.deliveryCode}.\n\nKeep this code private. Only give it to the rider when the item is with you and you have checked that it is exactly what you ordered.`,
       tags: ["payment-success"],
+    });
+  }
+
+  async sendBusinessPaymentAlertEmail(options: {
+    email: string;
+    name?: string;
+    customerName: string;
+    amount: number;
+    currency: string;
+    reference: string;
+  }): Promise<EmailSendResult> {
+    const safeName = escapeEmailHtml(options.name?.trim() || "there");
+    const amount = formatMoney(options.amount, options.currency);
+    const htmlContent = buildEmailLayout({
+      title: "New payment received",
+      previewText: `${options.customerName} has paid ${amount}.`,
+      eyebrow: "NEW ORDER",
+      bodyHtml: `
+        ${emailParagraph(`Hello ${safeName},`)}
+        ${emailParagraph("A customer has paid for an order. The money is now held safely by PayGrid.")}
+        ${emailDetails([
+          { label: "Customer", value: options.customerName },
+          { label: "Amount", value: amount },
+          { label: "Reference", value: options.reference },
+        ])}
+        ${emailNotice("Please prepare and send out the order. You will be paid when the customer gives the delivery code on handover.", "success")}
+      `,
+    });
+
+    return this.sendEmail({
+      to: [{ email: options.email, name: options.name }],
+      subject: "New payment received | PayGrid",
+      htmlContent,
+      textContent: `Hello ${options.name ?? "there"},\n\nA customer has paid for an order. Customer: ${options.customerName}. Amount: ${amount}. Reference: ${options.reference}. The money is held by PayGrid. Please prepare and send out the order.`,
+      tags: ["business-payment-alert"],
     });
   }
 

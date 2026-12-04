@@ -6,6 +6,8 @@ import {
   IGatewayPayload,
   IGatewayVerifyResponse,
 } from "../interface/business.interface/transaction";
+import { IKycInitializeRequest, IKycInitializeResponse } from "../interface/business.interface/kyc";
+
 
 const authHeaders = () => ({
   Authorization: `Bearer ${appSettings.kora.secretKey}`,
@@ -75,5 +77,37 @@ export const verifyPayment = async (reference: string): Promise<IGatewayVerifyRe
     });
 
     throw new Error("Unable to verify payment at the moment.", { cause: getErrorMessage(error) });
+  }
+};
+
+
+export const handleKyc = async (payload: IKycInitializeRequest): Promise<IKycInitializeResponse> => {
+  if (!appSettings.kora.checkoutUrl || !appSettings.kora.secretKey) {
+    logger.error("Payment gateway is not configured correctly.", {
+      provider: "kora",
+      hasCheckoutUrl: Boolean(appSettings.kora.checkoutUrl),
+      hasSecretKey: Boolean(appSettings.kora.secretKey),
+    });
+    throw new Error("Payment gateway is not configured correctly.");
+  }
+
+  try {
+    const { data } = await axios.post<IKycInitializeResponse>(
+      payload.type === "NIN" ? appSettings.kora.nin : appSettings.kora.bvn,
+      {
+        id: payload.id,
+        verification_consent: payload.verification_consent
+      },
+      { headers: authHeaders(), timeout: 15000 }
+    );
+    console.log("res:", data)
+    return data;
+  } catch (error: unknown) {
+    logger.error("Error handling kyc.", {
+      provider: "kora",
+      error: getErrorMessage(error),
+    });
+
+    throw new Error("Unable to verify kyc at the moment.", { cause: getErrorMessage(error) });
   }
 };

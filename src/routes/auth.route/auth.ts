@@ -3,7 +3,7 @@ import * as auth from "../../controllers/auth.controller/auth";
 import authenticate from "../../middlewares/authenticate";
 import { profileImageUpload, requireFiles } from "../../middlewares/fileUpload";
 
-const registrationRoutes = (): Router => {
+const authRoutes = (): Router => {
   const router = Router();
   router.post("/auth/register", auth.registerHandler);
   router.post("/auth/verify", auth.verifyHandler);
@@ -19,4 +19,4 @@ const registrationRoutes = (): Router => {
   return router;
 };
 
-export default registrationRoutes;
+export default authRoutes;

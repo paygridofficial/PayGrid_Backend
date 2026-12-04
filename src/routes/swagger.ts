@@ -5,13 +5,27 @@ import path from "path";
 type Tag = { name: string; description?: string };
 
 const resolveSwaggerPath = (fileName: string): string => {
-  const sourcePath = path.resolve(process.cwd(), "src", "docs", "auth.docs", fileName);
-  const buildPath = path.resolve(__dirname, "..", "docs", "auth.docs", fileName);
+  const candidates = [
+    path.resolve(process.cwd(), "src", "docs", fileName),
+    path.resolve(process.cwd(), "docs", fileName),
+    path.resolve(__dirname, "..", "docs", fileName),
+    path.resolve(__dirname, "..", "..", "src", "docs", fileName),
+    path.resolve(__dirname, "..", "..", "docs", fileName),
+  ];
 
-  return fs.existsSync(sourcePath) ? sourcePath : buildPath;
+  const foundPath = candidates.find((candidate) => fs.existsSync(candidate));
+  if (!foundPath) {
+    throw new Error(
+      `Swagger YAML file "${fileName}" not found. Checked:\n${candidates.join("\n")}`
+    );
+  }
+
+  return foundPath;
 };
 
-const authDocs = YAML.load(resolveSwaggerPath("auth.yaml"));
+const authDocs = YAML.load(resolveSwaggerPath("auth.yaml")) ?? {};
+const kycDocs = YAML.load(resolveSwaggerPath("kyc.yaml")) ?? {};
+// const paymentDocs = YAML.load(resolveSwaggerPath("payment.yaml")) ?? {};
 
 const mergeUniqueTags = (...tagGroups: Array<Tag[] | undefined>): Tag[] => {
   const tagMap = new Map<string, Tag>();
@@ -28,32 +42,46 @@ const mergeUniqueTags = (...tagGroups: Array<Tag[] | undefined>): Tag[] => {
 };
 
 const mergedDoc = {
-  openapi: authDocs.openapi ?? "3.0.0",
-  info: authDocs.info ?? {
+  openapi: "3.0.0",
+  info: {
     title: "PayGrid API",
     version: "1.0.0",
     description: "PayGrid API documentation",
   },
   servers: [
     { url: "https://paygrid-backend.onrender.com/api/v1", description: "Production server" },
-    { url: "http://localhost:5173/api/v1", description: "Local development server" },
+    { url: "http://localhost:3000/api/v1", description: "Local development server" },
   ],
   paths: {
     ...authDocs.paths,
+    ...kycDocs.paths,
+    // ...paymentDocs.paths,
   },
-  tags: mergeUniqueTags(authDocs.tags),
+  tags: mergeUniqueTags(
+    authDocs.tags,
+    kycDocs.tags
+    // paymentDocs.tags
+  ),
   components: {
     schemas: {
       ...authDocs.components?.schemas,
+      ...kycDocs.components?.schemas,
+      // ...paymentDocs.components?.schemas,
     },
     responses: {
       ...authDocs.components?.responses,
+      ...kycDocs.components?.responses,
+      // ...paymentDocs.components?.responses,
     },
     securitySchemes: {
       ...authDocs.components?.securitySchemes,
+      ...kycDocs.components?.securitySchemes,
+      // ...paymentDocs.components?.securitySchemes,
     },
     parameters: {
       ...authDocs.components?.parameters,
+      ...kycDocs.components?.parameters,
+      // ...paymentDocs.components?.parameters,
     },
   },
 };

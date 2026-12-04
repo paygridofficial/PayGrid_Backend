@@ -2,6 +2,7 @@ import { Router, Request, Response } from "express";
 import swaggerUi from "swagger-ui-express";
 import swaggerDocument from "./swagger";
 import registrationRoutes from "./auth.route/auth";
+import kycRoutes from "./business.route/kyc";
 
 const routes = (): Router => {
   const router = Router();
@@ -14,6 +15,7 @@ const routes = (): Router => {
   });
 
   router.use("/api/v1", registrationRoutes());
+  router.use("/api/v1", kycRoutes());
   router.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
   router.all("/*splat", (req: Request, res: Response) => {
