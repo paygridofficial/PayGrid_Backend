@@ -2,19 +2,9 @@ import { Types } from "mongoose";
 
 export const PAYMENT_STATUSES = ["pending", "successful", "failed"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
-
 export const PAYMENT_NOTIFICATION_STATUSES = ["pending", "sent", "failed"] as const;
 export type PaymentNotificationStatus = (typeof PAYMENT_NOTIFICATION_STATUSES)[number];
-
 export type PaymentSource = "verify" | "webhook";
-
-export interface ITransactionInitializationRequest {
-  businessId: string;
-  amount: number;
-  currency: string;
-  client_name: string;
-  client_email: string;
-}
 
 export interface IGatewayPayload {
   currency: string;
@@ -72,6 +62,12 @@ export interface IPaymentVerificationResponse {
   failureReason?: string;
 }
 
+export interface IPaymentLinkPicture {
+  url: string;
+  public_id: string;
+}
+
+
 export interface ITransactionInterface {
   businessId: Types.ObjectId | string;
   amount: number;
@@ -81,6 +77,7 @@ export interface ITransactionInterface {
   client_email: string;
   reference: string;
   trackingId?: string | null;
+  checkoutUrl?: string;
   status: PaymentStatus;
   gatewayStatus?: string;
   failureReason?: string;
@@ -89,6 +86,13 @@ export interface ITransactionInterface {
   lastNotifiedPaymentStatus?: Extract<PaymentStatus, "successful" | "failed">;
   notificationSentAt?: Date;
   emailNotificationError?: string;
+  item: {
+    name: string;
+    description: string;
+    quantity: number;
+    unit_price: number;
+    pictures: IPaymentLinkPicture[];
+  };
 }
 
 export interface IPaymentWebhookPayload {
@@ -113,4 +117,20 @@ export interface IPaymentVerification {
   amount?: number;
   currency?: string;
   failureReason?: string;
+}
+
+export interface ITransactionInitializationRequest {
+  businessId: string;
+  amount: number;
+  currency: string;
+  client_name: string;
+  client_email: string;
+  reference?: string;
+  item: {
+    name: string;
+    description: string;
+    quantity: number;
+    unit_price: number;
+    pictures: IPaymentLinkPicture[];
+  };
 }

@@ -1,4 +1,4 @@
-import { Types } from "mongoose";
+import { ClientSession, Types } from "mongoose";
 import walletModel from "../../models/business.model/wallet";
 import { IWalletInterface } from "../../interface/business.interface/wallet";
 
@@ -20,6 +20,16 @@ class WalletRepository {
 
   async update(id: Types.ObjectId | string, data: Partial<IWalletInterface>) {
     return walletModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+  }
+
+  async creditPending(businessId: string, amountKobo: number, session?: ClientSession) {
+    return walletModel
+      .findOneAndUpdate(
+        { businessId },
+        { $inc: { pendingBalance: amountKobo } },
+        { new: true, upsert: true, session }
+      )
+      .exec();
   }
 }
 

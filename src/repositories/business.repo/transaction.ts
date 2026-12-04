@@ -1,45 +1,54 @@
-import { Types, UpdateQuery } from "mongoose";
-import paymentModel from "../../models/business.model/transaction";
+import { ClientSession, UpdateQuery } from "mongoose";
+import transactionModel from "../../models/business.model/transaction";
 import { ITransactionInterface, PaymentStatus } from "../../interface/business.interface/transaction";
 
-class PaymentRepository {
+class TransactionRepository {
   async findById(id: string): Promise<ITransactionInterface | null> {
-    const payment = await paymentModel.findById(id).exec();
+    const payment = await transactionModel.findById(id).exec();
     return payment ?? null;
   }
 
   async findEmail(email: string): Promise<ITransactionInterface | null> {
-    const payment = await paymentModel.findOne({ client_email: email.toLowerCase() }).exec();
+    const payment = await transactionModel.findOne({ client_email: email.toLowerCase() }).exec();
     return payment ?? null;
   }
 
   async findReference(reference: string): Promise<ITransactionInterface | null> {
-    const payment = await paymentModel.findOne({ reference }).exec();
+    const payment = await transactionModel.findOne({ reference }).exec();
     return payment ?? null;
   }
 
   async findTrackingId(trackingId: string): Promise<ITransactionInterface | null> {
-    const payment = await paymentModel.findOne({ trackingId }).exec();
+    const payment = await transactionModel.findOne({ trackingId }).exec();
     return payment ?? null;
   }
 
-  async findDeliveryCode(configured: string): Promise<ITransactionInterface | null> {
-    const payment = await paymentModel.findOne({ configured }).exec();
+  async findDeliveryCode(reference: string, deliveryCode: string): Promise<ITransactionInterface | null> {
+    const payment = await transactionModel.findOne({ reference, delivery_code: deliveryCode }).exec();
     return payment ?? null;
   }
 
   async create(payload: Omit<ITransactionInterface, "emailNotificationStatus">) {
-    const data = await paymentModel.create(payload);
+    const data = await transactionModel.create(payload);
     return data;
+  }
+
+  async setCheckoutUrl(reference: string, checkoutUrl: string): Promise<void> {
+    await transactionModel.updateOne({ reference }, { $set: { checkoutUrl } }).exec();
+  }
+
+  async deletePendingByReference(reference: string): Promise<void> {
+    await transactionModel.deleteOne({ reference, status: "pending" }).exec();
   }
 
   async updateStatusByReference(
     reference: string,
     allowedCurrent: PaymentStatus[],
-    update: UpdateQuery<ITransactionInterface>
+    update: UpdateQuery<ITransactionInterface>,
+    session?: ClientSession
   ): Promise<ITransactionInterface | null> {
-    const payment = await paymentModel
-      .findOneAndUpdate({ reference, status: { $in: allowedCurrent } }, update, { new: true })
+    const payment = await transactionModel
+      .findOneAndUpdate({ reference, status: { $in: allowedCurrent } }, update, { new: true, session })
       .exec();
     return payment ?? null;
   }
@@ -48,7 +57,7 @@ class PaymentRepository {
     reference: string,
     status: Extract<PaymentStatus, "successful" | "failed">
   ): Promise<ITransactionInterface | null> {
-    const payment = await paymentModel
+    const payment = await transactionModel
       .findOneAndUpdate(
         { reference, status, lastNotifiedPaymentStatus: { $ne: status } },
         { $set: { lastNotifiedPaymentStatus: status, emailNotificationStatus: "pending" } },
@@ -59,7 +68,7 @@ class PaymentRepository {
   }
 
   async markNotificationSent(reference: string): Promise<void> {
-    await paymentModel
+    await transactionModel
       .updateOne(
         { reference },
         {
@@ -71,7 +80,7 @@ class PaymentRepository {
   }
 
   async markNotificationFailed(reference: string, error: string): Promise<void> {
-    await paymentModel
+    await transactionModel
       .updateOne(
         { reference },
         {
@@ -83,4 +92,4 @@ class PaymentRepository {
   }
 }
 
-export const paymentRepository = new PaymentRepository();
+export const transactionRepository = new TransactionRepository();

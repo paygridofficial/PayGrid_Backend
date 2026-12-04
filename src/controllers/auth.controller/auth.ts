@@ -7,7 +7,7 @@ import { registerBusiness, forgetPassword, verifyEmail, resetPassword, login, ge
 import { getParamString } from "../../helper/params";
 import { uploadImageToCloudinary } from "../../utils/cloudinary";
 import { clearAuthCookies, setAuthCookies } from "../../utils/cookies";
-import { generateRefreshToken, verifyToken } from "../../utils/token";
+import { generateAccessToken, generateRefreshToken, verifyToken } from "../../utils/token";
 
 
 export const registerHandler = async (req: Request, res: Response, next: NextFunction) => {
@@ -209,12 +209,12 @@ export const refreshTokenHandler = async (req: Request, res: Response) => {
     };
 
     const decoded = await verifyToken(token)
-    const newRefreshToken = generateRefreshToken({ id: decoded.id });
-    await setAuthCookies(res, newRefreshToken);
+    const accessToken = generateAccessToken({ id: decoded.id });
 
     return res.status(200).json({
       success: true,
       message: "Token refreshed successfully",
+      accessToken
     });
 
   } catch (error) {
