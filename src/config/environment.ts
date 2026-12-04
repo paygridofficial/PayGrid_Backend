@@ -43,7 +43,9 @@ const appSettings = {
   cashedKey: {
     otp: process.env.BUSINESS_CACHED_OTP,
     id: process.env.BUSINESS_CACHED_ID,
-    otpTTL: process.env.OTP_TTL
+    otpTTL: process.env.OTP_TTL,
+    paymentLink: process.env.PAYMENT_LINK_KEY,
+    paymentLinkTTL: new RegExp(process.env.PAYMENT_LINK_TTL!)
   },
   database: {
     databaseUrl: normalizeEnvValue(process.env.DB_URL)

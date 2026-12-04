@@ -12,12 +12,20 @@ const transactionSchema = new Schema<ITransactionInterface>({
   trackingId: { type: String, trim: true },
   status: { type: String, required: true, enum: PAYMENT_STATUSES, default: "pending" },
   gatewayStatus: { type: String, trim: true },
+  checkoutUrl: { type: String, trim: true },
   failureReason: { type: String, trim: true },
   paidAt: { type: Date },
   emailNotificationStatus: { type: String, required: true, enum: PAYMENT_NOTIFICATION_STATUSES, default: "pending" },
   lastNotifiedPaymentStatus: { type: String, enum: ["successful", "failed"] },
   notificationSentAt: { type: Date },
-  emailNotificationError: { type: String, trim: true }
+  emailNotificationError: { type: String, trim: true },
+  item: {
+    name: { type: String, trim: true },
+    description: { type: String, trim: true },
+    quantity: { type: Number },
+    unit_price: { type: Number },
+    pictures: [{ _id: false, url: String, public_id: String }],
+  },
 }, {
   timestamps: true,
   versionKey: false

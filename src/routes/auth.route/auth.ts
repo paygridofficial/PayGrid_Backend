@@ -11,7 +11,7 @@ const authRoutes = (): Router => {
   router.post("/auth/reset", auth.resetPasswordHandler);
   router.post("/auth/resend-otp", auth.resendOtpHandler);
   router.post("/auth/login", auth.loginHandler);
-  router.get("/auth/refresh", authenticate, auth.refreshTokenHandler);
+  router.get("/auth/refresh", auth.refreshTokenHandler);
   router.get("/auth/:id", auth.getOneHandler);
   router.get("/auth", auth.getAllHandler);
   router.patch("/auth/password", authenticate, auth.updatePasswordHandler);

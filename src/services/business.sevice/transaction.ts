@@ -8,13 +8,20 @@ import {
   PaymentSource,
   PaymentStatus,
 } from "../../interface/business.interface/transaction";
-import { paymentRepository } from "../../repositories/business.repo/transaction";
+import { transactionRepository } from "../../repositories/business.repo/transaction";
+import { walletRepository } from "../../repositories/business.repo/wallet";
 import { businessRepository } from "../../repositories/auth.repo/auth";
 import { paymentService } from "./payment";
 import { brevoEmailService } from "../../utils/brevo";
+import { runInTransaction } from "../../utils/dbTransaction";
 import logger from "../../utils/logger";
 import { generateOtp, generateReference, generateTrackingId } from "../../helper/generators";
 import { toTitleCase } from "../../helper/titleCase";
+
+const statusError = (message: string, statusCode: number) =>
+  Object.assign(new Error(message), { statusCode });
+
+const toKobo = (naira: number): number => Math.round(naira * 100);
 
 export class TransactionService {
   private buildVerificationResponse(record: ITransactionInterface): IPaymentVerificationResponse {
@@ -48,11 +55,11 @@ export class TransactionService {
   }
 
   private async sendOutNotification(reference: string): Promise<void> {
-    const current = await paymentRepository.findReference(reference);
+    const current = await transactionRepository.findReference(reference);
     if (!current || current.status === "pending") return;
     const status = current.status as "successful" | "failed";
 
-    const record = await paymentRepository.claimNotification(reference, status);
+    const record = await transactionRepository.claimNotification(reference, status);
     if (!record) return;
 
     try {
@@ -83,12 +90,22 @@ export class TransactionService {
         });
       }
 
-      await paymentRepository.markNotificationSent(reference);
+      await transactionRepository.markNotificationSent(reference);
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      await paymentRepository.markNotificationFailed(reference, message);
+      await transactionRepository.markNotificationFailed(reference, message);
       logger.error("Failed to send payment outcome email.", { reference, paymentStatus: status, error: message });
     }
+  }
+
+  private replayInitialization(record: ITransactionInterface): IPaymentInitializationResponse {
+    if (record.status === "pending" && record.checkoutUrl) {
+      return { reference: record.reference, checkout_url: record.checkoutUrl, paymentStatus: "pending" };
+    }
+    if (record.status === "pending") {
+      throw statusError("Payment is being started. Please try again in a moment.", 409);
+    }
+    throw statusError("This payment link has already been used.", 409);
   }
 
   async initializePayment(request: ITransactionInitializationRequest): Promise<IPaymentInitializationResponse> {
@@ -98,32 +115,79 @@ export class TransactionService {
 
     const email = request.client_email.trim().toLowerCase();
     const name = toTitleCase(request.client_name);
-    const reference = await generateReference();
+    const reference = request.reference ?? (await generateReference());
 
-    const { checkoutUrl } = await paymentService.initialize({
-      reference,
-      amount,
-      currency: request.currency,
-      customer: { name, email },
-    });
+    const existing = await transactionRepository.findReference(reference);
+    if (existing) return this.replayInitialization(existing);
 
-    await paymentRepository.create({
-      businessId: new Types.ObjectId(request.businessId),
-      client_name: name,
-      client_email: email,
-      amount,
-      currency: request.currency,
-      reference,
-      status: "pending",
-      gatewayStatus: "pending",
-    });
+    try {
+      await transactionRepository.create({
+        businessId: new Types.ObjectId(request.businessId),
+        client_name: name,
+        client_email: email,
+        amount,
+        currency: request.currency,
+        reference,
+        status: "pending",
+        gatewayStatus: "pending",
+        item:{}
+      });
+    } catch (error) {
+      if ((error as { code?: number }).code === 11000) {
+        const created = await transactionRepository.findReference(reference);
+        if (created) return this.replayInitialization(created);
+      }
+      throw error;
+    }
+
+    let checkoutUrl: string;
+    try {
+      ({ checkoutUrl } = await paymentService.initialize({
+        reference,
+        amount,
+        currency: request.currency,
+        customer: { name, email },
+      }));
+    } catch (error) {
+      await transactionRepository.deletePendingByReference(reference);
+      throw error;
+    }
+
+    await transactionRepository.setCheckoutUrl(reference, checkoutUrl);
 
     logger.info("Payment initialized successfully.", { reference, businessId: request.businessId });
     return { reference, checkout_url: checkoutUrl, paymentStatus: "pending" };
   }
 
+  private async settleSuccessfulPayment(
+    existing: ITransactionInterface,
+    allowedCurrent: PaymentStatus[],
+    update: UpdateQuery<ITransactionInterface>
+  ): Promise<void> {
+    const settled = await runInTransaction(async (session) => {
+      const updated = await transactionRepository.updateStatusByReference(
+        existing.reference,
+        allowedCurrent,
+        update,
+        session
+      );
+
+      if (!updated) return false;
+
+      await walletRepository.creditPending(updated.businessId.toString(), toKobo(updated.amount), session);
+      return true;
+    });
+
+    if (settled) {
+      logger.info("Payment settled and funds held in escrow.", {
+        reference: existing.reference,
+        businessId: existing.businessId.toString(),
+      });
+    }
+  }
+
   async confirmPayment(reference: string, source: PaymentSource): Promise<IPaymentVerificationResponse> {
-    const existing = await paymentRepository.findReference(reference);
+    const existing = await transactionRepository.findReference(reference);
     if (!existing) throw new Error("Transaction record not found.");
 
     if (existing.status !== "successful") {
@@ -156,11 +220,15 @@ export class TransactionService {
         ...(result.status !== "failed" ? { $unset: { failureReason: "" } } : {}),
       };
 
-      await paymentRepository.updateStatusByReference(reference, allowedCurrent, update);
+      if (result.status === "successful") {
+        await this.settleSuccessfulPayment(existing, allowedCurrent, update);
+      } else {
+        await transactionRepository.updateStatusByReference(reference, allowedCurrent, update);
+      }
     }
 
     await this.sendOutNotification(reference);
-    const refreshed = await paymentRepository.findReference(reference);
+    const refreshed = await transactionRepository.findReference(reference);
     if (!refreshed) throw new Error("Transaction record not found.");
 
     logger.info("Payment confirmation completed.", { reference, source, paymentStatus: refreshed.status });

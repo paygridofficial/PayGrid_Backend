@@ -1,4 +1,5 @@
 import axios from "axios";
+import { createHmac, timingSafeEqual } from "node:crypto";
 import appSettings from "../config/environment";
 import logger from "../utils/logger";
 import {
@@ -8,6 +9,18 @@ import {
 } from "../interface/business.interface/transaction";
 import { IKycInitializeRequest, IKycInitializeResponse } from "../interface/business.interface/kyc";
 
+
+export const isValidKoraSignature = (data: unknown, signature: string | undefined): boolean => {
+  if (!signature || !appSettings.kora.secretKey) return false;
+
+  const expected = createHmac("sha256", appSettings.kora.secretKey)
+    .update(JSON.stringify(data))
+    .digest("hex");
+
+  const a = Buffer.from(expected);
+  const b = Buffer.from(signature);
+  return a.length === b.length && timingSafeEqual(a, b);
+};
 
 const authHeaders = () => ({
   Authorization: `Bearer ${appSettings.kora.secretKey}`,

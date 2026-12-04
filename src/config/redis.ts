@@ -45,6 +45,32 @@ export const setCachedData = async (
   }
 };
 
+export const setCachedDataIfAbsent = async (
+  key: string,
+  value: unknown,
+  ttlSeconds: number,
+): Promise<boolean> => {
+  try {
+    await connectRedis();
+    const result = await redis.set(key, JSON.stringify(value), { EX: ttlSeconds, NX: true });
+    return result === "OK";
+  } catch (err) {
+    logger.error("Redis set failed:", err);
+    return false;
+  }
+};
+
+export const getCachedTtl = async (key: string): Promise<number> => {
+  try {
+    await connectRedis();
+    const ttl = await redis.ttl(key);
+    return Math.max(ttl, 0);
+  } catch (err) {
+    logger.error("Redis ttl failed:", err);
+    return 0;
+  }
+};
+
 export const deleteCachedData = async (key: string) => {
   try {
     await connectRedis();
