@@ -130,7 +130,7 @@ export class TransactionService {
         reference,
         status: "pending",
         gatewayStatus: "pending",
-        item:{}
+        item: request.item
       });
     } catch (error) {
       if ((error as { code?: number }).code === 11000) {

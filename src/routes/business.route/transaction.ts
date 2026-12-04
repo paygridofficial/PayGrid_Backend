@@ -1,0 +1,15 @@
+import { Router } from "express";
+import * as transaction from "../../controllers/business.controller/transaction";
+import authenticate from "../../middlewares/authenticate";
+
+const kycRoutes = (): Router => {
+  const router = Router();
+  router.post("/transactions/links", authenticate, transaction.createTransactionLinkHandler);
+  router.get("/transactions/links", transaction.getTransactionLinkHandler);
+  router.post("/transactions/links/pay", transaction.payTransactionLinkHandler);
+  router.post("/transactions/webhook", transaction.webhookHandler);
+  router.post("/transactions/verify", transaction.verifyPaymentHandler);
+  return router;
+};
+
+export default kycRoutes;
