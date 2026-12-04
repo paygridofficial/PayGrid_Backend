@@ -1,0 +1,389 @@
+openapi: 3.0.0
+info:
+  title: PayGrid API
+  version: 1.0.0
+  description: PayGrid payment links, verification, and webhook API documentation
+
+servers:
+  - url: https://paygrid-backend.onrender.com/api/v1
+    description: Production server
+  - url: http://localhost:5173/api/v1
+    description: Local development server
+
+tags:
+  - name: Payment Links
+    description: Create, inspect, and pay checkout payment links
+  - name: Verify Payment
+    description: Payment verification and webhook processing
+
+paths:
+  /transactions/links:
+    post:
+      tags:
+        - Payment Links
+      summary: Create a payment link
+      description: Creates a temporary checkout payment link (valid for 30 minutes) for an item. Total price must be between ₦2,000 and ₦10,000,000.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreatePaymentLinkRequest'
+            example:
+              item:
+                name: Wireless Headphones
+                description: Noise-cancelling over-ear headphones
+                quantity: 1
+                unit_price: 45000
+                pictures:
+                  - url: https://example.com/headphones.jpg
+                    public_id: items/headphones_01
+              total_price: 45000
+      responses:
+        '201':
+          description: Payment link created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CreatePaymentLinkResponse'
+        '400':
+          description: Invalid business ID, empty/invalid body, or price out of bounds
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Business account not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '500':
+          description: Could not create payment link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      tags:
+        - Payment Links
+      summary: Get payment link details
+      description: Retrieves details and remaining TTL for a payment link by reference (`PG-...`).
+      parameters:
+        - $ref: '#/components/parameters/LinkRefQuery'
+      responses:
+        '200':
+          description: Payment link details retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetPaymentLinkResponse'
+        '410':
+          description: Link expired or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /transactions/links/pay:
+    post:
+      tags:
+        - Payment Links
+      summary: Initialize payment for a payment link
+      description: Starts an NGN payment session for a valid payment link using the customer's details.
+      parameters:
+        - $ref: '#/components/parameters/LinkRefQuery'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PayLinkRequest'
+            example:
+              name: Jane Doe
+              email: jane@example.com
+      responses:
+        '200':
+          description: Payment initialized successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PayLinkResponse'
+        '400':
+          description: Empty or invalid request body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '410':
+          description: Link expired or invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /transactions/webhook:
+    post:
+      tags:
+        - Verify Payment
+      summary: Process payment provider webhook
+      description: Handles incoming payment webhook events and updates transaction state.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PaymentWebhookPayload'
+            example:
+              event: charge.success
+              data:
+                reference: PG-A1B2C3D4E5
+                status: success
+                amount: 45000
+                currency: NGN
+      responses:
+        '200':
+          description: Webhook processed successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/WebhookResponse'
+        '400':
+          description: Empty or invalid webhook payload
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /transactions/verify:
+    get:
+      tags:
+        - Verify Payment
+      summary: Verify a payment transaction
+      description: Verifies the status of a transaction using its reference query parameter.
+      parameters:
+        - $ref: '#/components/parameters/VerifyReferenceQuery'
+      responses:
+        '200':
+          description: Payment verified successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/VerifyPaymentResponse'
+        '400':
+          description: Missing or invalid reference query parameter
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    LinkRefQuery:
+      name: ref
+      in: query
+      required: true
+      description: Payment link reference (format `PG-XXXXXXXXXX`)
+      schema:
+        type: string
+        example: PG-A1B2C3D4E5
+    VerifyReferenceQuery:
+      name: reference
+      in: query
+      required: true
+      description: Transaction reference to verify
+      schema:
+        type: string
+        example: PG-A1B2C3D4E5
+
+  schemas:
+    PaymentLinkPicture:
+      type: object
+      required:
+        - url
+        - public_id
+      properties:
+        url:
+          type: string
+          example: https://example.com/image.jpg
+        public_id:
+          type: string
+          example: items/image_01
+
+    PaymentLinkItem:
+      type: object
+      required:
+        - name
+        - description
+        - quantity
+        - unit_price
+        - pictures
+      properties:
+        name:
+          type: string
+          example: Wireless Headphones
+        description:
+          type: string
+          example: Noise-cancelling over-ear headphones
+        quantity:
+          type: number
+          example: 1
+        unit_price:
+          type: number
+          example: 45000
+        pictures:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentLinkPicture'
+
+    CreatePaymentLinkRequest:
+      type: object
+      required:
+        - item
+      properties:
+        item:
+          $ref: '#/components/schemas/PaymentLinkItem'
+        total_price:
+          type: number
+          description: Optional; if provided, must match `item.quantity * item.unit_price`
+          example: 45000
+
+    CreatePaymentLinkResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Payment link created successfully.
+        data:
+          type: object
+          properties:
+            reference:
+              type: string
+              example: PG-A1B2C3D4E5
+            url:
+              type: string
+              example: https://paygrid/wireless-headphones?ref=PG-A1B2C3D4E5
+            expiresInSeconds:
+              type: integer
+              example: 1800
+
+    GetPaymentLinkResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            reference:
+              type: string
+              example: PG-A1B2C3D4E5
+            item:
+              $ref: '#/components/schemas/PaymentLinkItem'
+            total_price:
+              type: number
+              example: 45000
+            businessName:
+              type: string
+              example: Acme Store
+            expiresInSeconds:
+              type: integer
+              example: 1740
+
+    PayLinkRequest:
+      type: object
+      required:
+        - name
+        - email
+      properties:
+        name:
+          type: string
+          example: Jane Doe
+        email:
+          type: string
+          format: email
+          example: jane@example.com
+
+    PayLinkResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Payment initialized successfully.
+        data:
+          type: object
+          additionalProperties: true
+
+    PaymentWebhookPayload:
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          example: charge.success
+        data:
+          type: object
+          required:
+            - reference
+          additionalProperties: true
+          properties:
+            reference:
+              type: string
+              example: PG-A1B2C3D4E5
+
+    WebhookResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Webhook processed successfully
+        correlationId:
+          type: string
+          example: req-123456
+
+    VerifyPaymentResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Payment verified successfully
+
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Link expired or invalid.
