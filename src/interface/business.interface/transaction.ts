@@ -8,7 +8,7 @@ export type PaymentNotificationStatus = (typeof PAYMENT_NOTIFICATION_STATUSES)[n
 
 export type PaymentSource = "verify" | "webhook";
 
-export interface IPaymentInitializationRequest {
+export interface ITransactionInitializationRequest {
   businessId: string;
   amount: number;
   currency: string;
@@ -72,13 +72,15 @@ export interface IPaymentVerificationResponse {
   failureReason?: string;
 }
 
-export interface IPaymentInterface {
-  businessId: Types.ObjectId;
+export interface ITransactionInterface {
+  businessId: Types.ObjectId | string;
   amount: number;
   currency: string;
+  delivery_code?: string | null;
   client_name: string;
   client_email: string;
   reference: string;
+  trackingId?: string | null;
   status: PaymentStatus;
   gatewayStatus?: string;
   failureReason?: string;
@@ -87,4 +89,28 @@ export interface IPaymentInterface {
   lastNotifiedPaymentStatus?: Extract<PaymentStatus, "successful" | "failed">;
   notificationSentAt?: Date;
   emailNotificationError?: string;
+}
+
+export interface IPaymentWebhookPayload {
+  event: string;
+  data: {
+    reference: string;
+    status?: string;
+    narration?: string;
+    message?: string;
+  };
+}
+
+export interface IPaymentCheckout {
+  reference: string;
+  checkoutUrl: string;
+}
+
+export interface IPaymentVerification {
+  reference: string;
+  status: PaymentStatus;
+  gatewayStatus: string;
+  amount?: number;
+  currency?: string;
+  failureReason?: string;
 }

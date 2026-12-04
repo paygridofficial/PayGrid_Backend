@@ -110,14 +110,15 @@ export const loginHandler = async (req: Request, res: Response, next: NextFuncti
     const requestBody = req.body;
     if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
     const validateRequestData = validate(requestBody, loginSchema);
-    const { data, refreshToken, accessToken } = await login(validateRequestData as ILoginInterface);
+    const { data, refreshToken, accessToken, wallet } = await login(validateRequestData as ILoginInterface);
     await setAuthCookies(res, refreshToken);
 
     return res.status(200).json({
       status: true,
       message: "Login successful.",
       accessToken,
-      data
+      data,
+      wallet
     });
   } catch (error) {
     console.log("error:", error);

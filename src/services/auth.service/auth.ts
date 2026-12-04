@@ -10,6 +10,8 @@ import { generateAccessToken, generateRefreshToken } from "../../utils/token";
 import { TokenPayload } from "../../interface/token.interface/token";
 import { businessRepository } from "../../repositories/auth.repo/auth";
 import { deleteImageFromCloudinary } from "../../utils/cloudinary";
+import { createWallet } from "../business.sevice/wallet";
+import { walletRepository } from "../../repositories/business.repo/wallet";
 
 
 export const registerBusiness = async (request: IBusinessRegistrationInterface) => {
@@ -45,6 +47,7 @@ export const registerBusiness = async (request: IBusinessRegistrationInterface) 
     : await businessRepository.create(payload);
 
   if (!business) throw new Error("Account does not exist.");
+  await createWallet(business._id);
   const cacheKey = `${appSettings.cashedKey}${normalizedEmail}`;
   const otp = await generateOtp();
   await setCachedData(cacheKey, otp, 600);
@@ -150,6 +153,7 @@ export const login = async (request: ILoginInterface) => {
   const confirmPassword = await comparePassword(request.password, business.password);
   if (!confirmPassword) throw new Error("Invalid credentials.");
   if (!business.isVerified) throw new Error("Email not verified. Please verify your email to continue.");
+  const wallet = await walletRepository.findByBusinessId(business._id.toString());  
   const payload: TokenPayload = { id: String(business._id) };
   const accessToken = generateAccessToken(payload);
   const refreshToken = generateRefreshToken(payload);
@@ -168,6 +172,7 @@ export const login = async (request: ILoginInterface) => {
       isActivated: business.isActivated,
       role: business.role,
     },
+    wallet
   };
 };
 

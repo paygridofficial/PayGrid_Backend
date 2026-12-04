@@ -15,3 +15,15 @@ export const generateReference = async (): Promise<string> => {
 
   return reference;
 };
+
+export const generateTrackingId = async (): Promise<string> => {
+  const alphaNumeric = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+  const bytes = randomBytes(6);
+  let reference = "";
+
+  for (const byte of bytes) {
+    reference += alphaNumeric[byte % alphaNumeric.length];
+  }
+
+  return `PG-${reference}`;
+};

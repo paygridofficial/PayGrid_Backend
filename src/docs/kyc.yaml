@@ -1,0 +1,134 @@
+openapi: 3.0.0
+info:
+  title: PayGrid API
+  version: 1.0.0
+  description: PayGrid business KYC verification endpoints
+tags:
+  - name: Business KYC
+    description: Business identity and bank verification for account activation
+
+paths:
+  /kyc/upload:
+    post:
+      tags:
+        - Business KYC
+      summary: Upload business KYC
+      description: >
+        Submits business identity (`NIN` or `BVN`) and bank account details for the authenticated business,
+        runs KYC verification, saves the KYC record, and activates the business account (`isActivated: true`).
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/KycUploadRequest"
+      responses:
+        "200":
+          description: Kyc uploaded successfully
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/KycUploadResponse"
+        "400":
+          $ref: "#/components/responses/Error"
+        "401":
+          $ref: "#/components/responses/Error"
+        "404":
+          $ref: "#/components/responses/Error"
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    KycIdentityDetails:
+      type: object
+      required:
+        - id
+        - type
+        - verification_consent
+      properties:
+        id:
+          type: string
+          example: "12345678901"
+          description: NIN or BVN identifier
+        type:
+          type: string
+          enum:
+            - NIN
+            - BVN
+          example: "NIN"
+        verification_consent:
+          type: boolean
+          example: true
+
+    KycBankDetails:
+      type: object
+      required:
+        - account_name
+        - account_number
+        - bank_code
+      properties:
+        account_name:
+          type: string
+          example: "Acme Ltd"
+        account_number:
+          type: string
+          example: "0123456789"
+        bank_code:
+          type: string
+          example: "058"
+
+    KycUploadRequest:
+      type: object
+      required:
+        - firstname
+        - lastname
+        - kyc
+        - bank
+      properties:
+        firstname:
+          type: string
+          example: "Chinedu"
+        lastname:
+          type: string
+          example: "Okafor"
+        kyc:
+          $ref: "#/components/schemas/KycIdentityDetails"
+        bank:
+          $ref: "#/components/schemas/KycBankDetails"
+
+    KycUploadResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: "Kyc uploaded successfully"
+
+    ErrorResponse:
+      type: object
+      properties:
+        success:
+          type: boolean
+          example: false
+        status:
+          type: string
+          example: "error"
+        message:
+          type: string
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema:
+            $ref: "#/components/schemas/ErrorResponse"

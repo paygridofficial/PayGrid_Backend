@@ -29,11 +29,14 @@ class BusinessRepository {
 
   async create(payload: IBusinessRegistrationInterface) {
     const data = await businessModel.create(payload);
+    console.log("data:", data)
     return data;
   }
-
+  
   async update(id: Types.ObjectId | string, data: Partial<IBusinessRegistrationInterface>) {
-    return businessModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    const result = await businessModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    console.log("result:", result)
+    return result;
   }
 }
 
