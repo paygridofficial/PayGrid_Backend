@@ -57,7 +57,7 @@ export const loginSchema = z.object({
 });
 
 export const changePasswordSchema = z.object({
-  studentId: z.string().min(1, "Student ID is required"),
+  businessId: z.string().min(1, "Business ID is required"),
   email: z.string().email("Enter a valid email"),
   oldPassword: z.string().min(1, "Current password is required"),
   newPassword: z.string()

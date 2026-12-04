@@ -20,11 +20,15 @@ const transactionSchema = new Schema<ITransactionInterface>({
   notificationSentAt: { type: Date },
   emailNotificationError: { type: String, trim: true },
   item: {
-    name: { type: String, trim: true },
+    name: { type: String, trim: true, uppercase: true },
     description: { type: String, trim: true },
-    quantity: { type: Number },
+    quantity: { type: Number, min: 1 },
     unit_price: { type: Number },
-    pictures: [{ _id: false, url: String, public_id: String }],
+    pictures: [{
+      _id: false,
+      url: { type: String, required: true },
+      public_id: { type: String, required: true }
+    }],
   },
 }, {
   timestamps: true,
