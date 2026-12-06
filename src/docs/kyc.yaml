@@ -73,6 +73,7 @@ components:
         - account_name
         - account_number
         - bank_code
+        - bank_name
       properties:
         account_name:
           type: string
@@ -83,6 +84,9 @@ components:
         bank_code:
           type: string
           example: "058"
+        bank_name:
+          type: string
+          example: "GT BANK"
 
     KycUploadRequest:
       type: object

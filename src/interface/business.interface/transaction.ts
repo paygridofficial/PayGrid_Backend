@@ -2,7 +2,9 @@ import { Types } from "mongoose";
 import { IPaymentLink } from "./paymentLink";
 
 export const PAYMENT_STATUSES = ["pending", "successful", "failed"] as const;
+export const TRANSACTION_STATUSES = ["awaiting_payment", "paid", "shipped", "delivered", "released", "disputed", "refunded"] as const;
 export type PaymentStatus = (typeof PAYMENT_STATUSES)[number];
+export type TransactionStatus = (typeof TRANSACTION_STATUSES)[number];
 export const PAYMENT_NOTIFICATION_STATUSES = ["pending", "sent", "failed"] as const;
 export type PaymentNotificationStatus = (typeof PAYMENT_NOTIFICATION_STATUSES)[number];
 export type PaymentSource = "verify" | "webhook";
@@ -14,7 +16,7 @@ export interface ITransactionInitializationRequest {
   client_name: string;
   client_email: string;
   reference?: string;
-  item?: IPaymentLink["item"];
+  item: IPaymentLink["item"];
 }
 
 export interface IGatewayPayload {
@@ -85,6 +87,7 @@ export interface ITransactionInterface {
   item?: IPaymentLink["item"];
   checkoutUrl?: string;
   status: PaymentStatus;
+  transactionStatus: TransactionStatus;
   gatewayStatus?: string;
   failureReason?: string;
   paidAt?: Date;

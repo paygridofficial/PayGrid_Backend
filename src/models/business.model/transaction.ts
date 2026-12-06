@@ -1,5 +1,5 @@
 import { Schema, model } from "mongoose";
-import { ITransactionInterface, PAYMENT_NOTIFICATION_STATUSES, PAYMENT_STATUSES } from "../../interface/business.interface/transaction";
+import { ITransactionInterface, PAYMENT_NOTIFICATION_STATUSES, PAYMENT_STATUSES, TRANSACTION_STATUSES } from "../../interface/business.interface/transaction";
 
 const transactionSchema = new Schema<ITransactionInterface>({
   businessId: { type: Schema.Types.ObjectId, required: true, index: true },
@@ -19,6 +19,7 @@ const transactionSchema = new Schema<ITransactionInterface>({
   },
   checkoutUrl: { type: String, trim: true },
   status: { type: String, required: true, enum: PAYMENT_STATUSES, default: "pending" },
+  transactionStatus: { type: String, required: true, enum: TRANSACTION_STATUSES, default: "awaiting_payment" },
   gatewayStatus: { type: String, trim: true },
   failureReason: { type: String, trim: true },
   paidAt: { type: Date },

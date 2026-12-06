@@ -15,6 +15,8 @@ tags:
     description: Create, inspect, and pay checkout payment links
   - name: Verify Payment
     description: Payment verification and webhook processing
+  - name: Transactions
+    description: List and view a business's transactions
 
 paths:
   /transactions/links:
@@ -155,7 +157,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
-  /payments/webhook:
+  /transactions/webhook:
     post:
       tags:
         - Verify Payment
@@ -196,6 +198,98 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Invalid signature
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /transactions:
+    get:
+      tags:
+        - Transactions
+      summary: List my transactions
+      description: Returns a paginated list of the logged-in business's transactions, newest first. The delivery code is never included.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: page
+          in: query
+          required: false
+          description: Page number (default 1)
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+            example: 1
+        - name: limit
+          in: query
+          required: false
+          description: Items per page (default 20, maximum 100)
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+            example: 20
+        - name: status
+          in: query
+          required: false
+          description: Filter by payment status. Other values are ignored.
+          schema:
+            type: string
+            enum: [pending, successful, failed]
+            example: successful
+      responses:
+        '200':
+          description: Transactions retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetAllTransactionsResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /transactions/{id}:
+    get:
+      tags:
+        - Transactions
+      summary: Get one transaction
+      description: Returns a single transaction that belongs to the logged-in business. The delivery code is never included.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Transaction id (MongoDB ObjectId)
+          schema:
+            type: string
+            example: 6b0e1320cdd2556aeb7381f4
+      responses:
+        '200':
+          description: Transaction retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetOneTransactionResponse'
+        '400':
+          description: Invalid transaction id
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Transaction not found
           content:
             application/json:
               schema:
@@ -440,6 +534,116 @@ components:
               format: date-time
             failureReason:
               type: string
+
+    TransactionRecord:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 6b0e1320cdd2556aeb7381f4
+        businessId:
+          type: string
+          example: 6a1f0c2e9b3d4a5e6f708192
+        reference:
+          type: string
+          example: PG-A1B2C3D4E5
+        trackingId:
+          type: string
+          nullable: true
+          example: TRK-83920475
+        client_name:
+          type: string
+          example: Jane Doe
+        client_email:
+          type: string
+          format: email
+          example: jane@example.com
+        amount:
+          type: number
+          example: 45000
+        currency:
+          type: string
+          example: NGN
+        item:
+          $ref: '#/components/schemas/PaymentLinkItem'
+        checkoutUrl:
+          type: string
+          example: https://checkout.korapay.com/pay/abc123
+        status:
+          type: string
+          description: Payment status
+          enum: [pending, successful, failed]
+          example: successful
+        transactionStatus:
+          type: string
+          description: Order status
+          enum: [awaiting_payment, paid, shipped, delivered, released, disputed, refunded]
+          example: awaiting_payment
+        gatewayStatus:
+          type: string
+          example: success
+        failureReason:
+          type: string
+        paidAt:
+          type: string
+          format: date-time
+        emailNotificationStatus:
+          type: string
+          enum: [pending, sent, failed]
+          example: sent
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        offset:
+          type: integer
+          example: 0
+        total:
+          type: integer
+          example: 37
+        totalPages:
+          type: integer
+          example: 2
+        hasNextPage:
+          type: boolean
+          example: true
+        hasPreviousPage:
+          type: boolean
+          example: false
+
+    GetAllTransactionsResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransactionRecord'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    GetOneTransactionResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/TransactionRecord'
 
     ErrorResponse:
       type: object

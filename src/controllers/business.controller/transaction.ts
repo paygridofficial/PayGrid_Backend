@@ -6,9 +6,11 @@ import validate from "../../middlewares/validation";
 import { createLinkSchema } from "../../schema/business.schema/paymentLink";
 import { paymentLinkService } from "../../services/business.sevice/paymentLink";
 import { payLinkSchema } from "../../schema/business.schema/transaction";
-import { IPaymentWebhookPayload } from "../../interface/business.interface/transaction";
+import { IPaymentWebhookPayload, PAYMENT_STATUSES, PaymentStatus } from "../../interface/business.interface/transaction";
 import { isValidKoraSignature } from "../../helper/kora";
 import { transactionService } from "../../services/business.sevice/transaction";
+import { transactionRepository } from "../../repositories/business.repo/transaction";
+import { buildPagination } from "../../helper/pagination";
 
 const PRODUCT_FOLDER = "paygrid/products";
 
@@ -149,6 +151,46 @@ export const verifyPaymentHandler = async (req: Request, res: Response, next: Ne
     });
   } catch (error) {
     logger.error("Error occurred while verifying payment:", error);
+    next(error);
+  }
+};
+
+export const getAllHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
+    const offset = (page - 1) * limit;
+    const filter: Record<string, unknown> = { businessId: req.user!._id };
+    const status = req.query.status;
+    
+    if (typeof status === "string" && PAYMENT_STATUSES.includes(status as PaymentStatus)) {
+      filter.status = status;
+    }
+
+    const { items, total } = await transactionRepository.findAll(filter, { offset, limit });
+
+    return res.status(200).json({
+      status: true,
+      data: items,
+      meta: buildPagination({ page, limit, offset }, total),
+    });
+  } catch (error) {
+    logger.error("Error occurred while fetching transactions:", error);
+    next(error);
+  }
+};
+
+export const getOneHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = getParamString(req.params.id, "id");
+    const transaction = await transactionService.getOne(id, String(req.user!._id));
+
+    return res.status(200).json({
+      status: true,
+      data: transaction,
+    });
+  } catch (error) {
+    logger.error("Error occurred while fetching transaction:", error);
     next(error);
   }
 };

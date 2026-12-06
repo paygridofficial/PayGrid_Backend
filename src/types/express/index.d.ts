@@ -1,3 +1,6 @@
+import type { HydratedDocument } from "mongoose";
+import type { IBusinessRegistrationInterface } from "../interface/business.interface/registration";
+
 declare global {
   namespace Express {
     interface Request {
@@ -11,11 +14,7 @@ declare global {
         originalname: string;
         size: number;
       };
-      user?: {
-        id: string;
-        email?: string;
-        role?: string;
-      };
+      user?: HydratedDocument<IBusinessRegistrationInterface>;
     }
   }
 }

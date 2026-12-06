@@ -1,22 +1,14 @@
 import { Types, UpdateQuery } from "mongoose";
-import {
-  ITransactionInitializationRequest,
-  IPaymentInitializationResponse,
-  ITransactionInterface,
-  IPaymentVerificationResponse,
-  IPaymentWebhookPayload,
-  PaymentSource,
-  PaymentStatus,
-} from "../../interface/business.interface/transaction";
+import { ITransactionInitializationRequest, IPaymentInitializationResponse, ITransactionInterface, IPaymentVerificationResponse, IPaymentWebhookPayload, PaymentSource, PaymentStatus, } from "../../interface/business.interface/transaction";
 import { transactionRepository } from "../../repositories/business.repo/transaction";
 import { walletRepository } from "../../repositories/business.repo/wallet";
 import { businessRepository } from "../../repositories/auth.repo/auth";
-import { paymentService } from "./payment";
 import { brevoEmailService } from "../../utils/brevo";
 import { runInTransaction } from "../../utils/dbTransaction";
 import logger from "../../utils/logger";
 import { generateOtp, generateReference, generateTrackingId } from "../../helper/generators";
 import { toTitleCase } from "../../helper/titleCase";
+import { paymentService } from "../../services/business.sevice/payment";
 
 const statusError = (message: string, statusCode: number) =>
   Object.assign(new Error(message), { statusCode });
@@ -128,6 +120,7 @@ export class TransactionService {
         reference,
         item: request.item,
         status: "pending",
+        transactionStatus: "awaiting_payment",
         gatewayStatus: "pending",
       });
     } catch (error) {
@@ -207,10 +200,10 @@ export class TransactionService {
           gatewayStatus: result.gatewayStatus,
           ...(result.status === "successful"
             ? {
-                paidAt: new Date(),
-                trackingId: await generateTrackingId(),
-                delivery_code: await generateOtp(),
-              }
+              paidAt: new Date(),
+              trackingId: await generateTrackingId(),
+              delivery_code: await generateOtp(),
+            }
             : {}),
           ...(result.status === "failed" ? { failureReason: result.failureReason } : {}),
         },
@@ -234,6 +227,12 @@ export class TransactionService {
 
   async processWebhook(payload: IPaymentWebhookPayload): Promise<IPaymentVerificationResponse> {
     return this.confirmPayment(payload.data.reference, "webhook");
+  }
+
+  async getOne(id: string, businessId: string): Promise<ITransactionInterface> {
+    const transaction = await transactionRepository.findOneForBusiness(id, businessId);
+    if (!transaction) throw statusError("Transaction not found.", 404);
+    return transaction;
   }
 }
 
