@@ -9,6 +9,7 @@ import logger from "../../utils/logger";
 import { generateOtp, generateReference, generateTrackingId } from "../../helper/generators";
 import { formatPhone, toTitleCase } from "../../helper/titleCase";
 import { paymentService } from "../../services/business.sevice/payment";
+import appSettings from "../../config/environment";
 
 const statusError = (message: string, statusCode: number) =>
   Object.assign(new Error(message), { statusCode });
@@ -100,6 +101,7 @@ export class TransactionService {
 
   async initializePayment(request: ITransactionInitializationRequest): Promise<IPaymentInitializationResponse> {
     const amount = Number(request.amount);
+    const charge = appSettings.kora.service_charge;
     if (!Number.isFinite(amount) || amount <= 0) throw new Error("Amount must be greater than zero.");
     if (!Types.ObjectId.isValid(request.businessId)) throw new Error("Invalid business.");
 
@@ -137,7 +139,7 @@ export class TransactionService {
     try {
       ({ checkoutUrl } = await paymentService.initialize({
         reference,
-        amount,
+        amount: amount + charge,
         currency: request.currency,
         customer: { name, email },
       }));
@@ -215,6 +217,7 @@ export class TransactionService {
 
       if (result.status === "successful") {
         await this.settleSuccessfulPayment(existing, allowedCurrent, update);
+        await walletRepository.update(update.businessId, { pendingBalance: update.amount });
       } else {
         await transactionRepository.updateStatusByReference(reference, allowedCurrent, update);
       }

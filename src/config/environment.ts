@@ -64,6 +64,7 @@ const appSettings = {
     refundUrl: normalizeEnvValue(process.env.KORA_REFUND_URL),
     bvn: normalizeEnvValue(process.env.KORA_KYC_BVN_URL),
     nin: normalizeEnvValue(process.env.KORA_KYC_NIN_URL),
+    service_charge: Number(process.env.SERVICE_CHARGE),
   },
   cloudinary: {
     cloudName: normalizeEnvValue(process.env.CLOUDINARY_CLOUD_NAME),
