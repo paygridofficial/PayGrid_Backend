@@ -3,9 +3,8 @@ import { deleteImageFromCloudinary, uploadImagesToCloudinary, type UploadedImage
 import logger from "../../utils/logger";
 import { getParamString } from "../../helper/params";
 import validate from "../../middlewares/validation";
-import { createLinkSchema } from "../../schema/business.schema/paymentLink";
 import { paymentLinkService } from "../../services/business.sevice/paymentLink";
-import { payLinkSchema } from "../../schema/business.schema/transaction";
+import { createLinkSchema, payLinkSchema } from "../../schema/business.schema/transaction";
 import { IPaymentWebhookPayload, PAYMENT_STATUSES, PaymentStatus } from "../../interface/business.interface/transaction";
 import { isValidKoraSignature } from "../../helper/kora";
 import { transactionService } from "../../services/business.sevice/transaction";

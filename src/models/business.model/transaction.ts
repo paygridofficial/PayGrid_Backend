@@ -5,6 +5,7 @@ const transactionSchema = new Schema<ITransactionInterface>({
   businessId: { type: Schema.Types.ObjectId, required: true, index: true },
   client_name: { type: String, required: true, trim: true },
   client_email: { type: String, required: true, trim: true, lowercase: true, index: true },
+  client_phone: { type: String, required: true, trim: true, lowercase: true, index: true },
   amount: { type: Number, required: true, min: 1 },
   currency: { type: String, required: true, trim: true },
   reference: { type: String, required: true, unique: true, trim: true },

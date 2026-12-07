@@ -15,6 +15,7 @@ export interface ITransactionInitializationRequest {
   currency: string;
   client_name: string;
   client_email: string;
+  client_phone: string;
   reference?: string;
   item: IPaymentLink["item"];
 }
@@ -82,6 +83,7 @@ export interface ITransactionInterface {
   delivery_code?: string | null;
   client_name: string;
   client_email: string;
+  client_phone: string;
   reference: string;
   trackingId?: string | null;
   item?: IPaymentLink["item"];

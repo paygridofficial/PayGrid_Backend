@@ -109,6 +109,7 @@ paths:
             example:
               name: Jane Doe
               email: jane@example.com
+              phone_number: 09123459574
       responses:
         '200':
           description: Payment initialized successfully

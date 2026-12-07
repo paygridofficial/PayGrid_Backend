@@ -10,4 +10,5 @@ export const createLinkSchema = z.object({
 export const payLinkSchema = z.object({
   name: z.string().trim().min(3, "Name must be at least 3 characters").max(80, "Name is too long"),
   email: z.string().trim().toLowerCase().email("Enter a valid email"),
+  phone_number: z.string().regex(/^0[789][01]\d{8}$/, "Enter a valid phone-number"),
 });

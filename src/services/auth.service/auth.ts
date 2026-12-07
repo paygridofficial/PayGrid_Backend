@@ -12,13 +12,12 @@ import { businessRepository } from "../../repositories/auth.repo/auth";
 import { createWallet } from "../business.sevice/wallet";
 import { walletRepository } from "../../repositories/business.repo/wallet";
 import { deleteImageFromCloudinary } from "../../utils/cloudinary";
+import { formatPhone } from "../../helper/titleCase";
 
 
 export const registerBusiness = async (request: IBusinessRegistrationInterface) => {
   const normalizedEmail = request.email.trim().toLowerCase();
-  const normalizedPhone = request.phone_number.startsWith("0")
-    ? `+234${request.phone_number.slice(1)}`
-    : request.phone_number;
+  const normalizedPhone = formatPhone(request.phone_number);
 
   const existingBusiness = await businessRepository.findEmailOrPhone(
     normalizedEmail,
@@ -153,7 +152,7 @@ export const login = async (request: ILoginInterface) => {
   const confirmPassword = await comparePassword(request.password, business.password);
   if (!confirmPassword) throw new Error("Invalid credentials.");
   if (!business.isVerified) throw new Error("Email not verified. Please verify your email to continue.");
-  const wallet = await walletRepository.findByBusinessId(business._id.toString());  
+  const wallet = await walletRepository.findByBusinessId(business._id.toString());
   const payload: TokenPayload = { id: String(business._id) };
   const accessToken = generateAccessToken(payload);
   const refreshToken = generateRefreshToken(payload);

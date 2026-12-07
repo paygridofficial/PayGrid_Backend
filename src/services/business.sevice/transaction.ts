@@ -7,7 +7,7 @@ import { brevoEmailService } from "../../utils/brevo";
 import { runInTransaction } from "../../utils/dbTransaction";
 import logger from "../../utils/logger";
 import { generateOtp, generateReference, generateTrackingId } from "../../helper/generators";
-import { toTitleCase } from "../../helper/titleCase";
+import { formatPhone, toTitleCase } from "../../helper/titleCase";
 import { paymentService } from "../../services/business.sevice/payment";
 
 const statusError = (message: string, statusCode: number) =>
@@ -105,6 +105,7 @@ export class TransactionService {
 
     const email = request.client_email.trim().toLowerCase();
     const name = toTitleCase(request.client_name);
+    const phone = formatPhone(request.client_phone)
     const reference = request.reference ?? (await generateReference());
 
     const existing = await transactionRepository.findReference(reference);
@@ -115,6 +116,7 @@ export class TransactionService {
         businessId: new Types.ObjectId(request.businessId),
         client_name: name,
         client_email: email,
+        client_phone: phone,
         amount,
         currency: request.currency,
         reference,
@@ -200,6 +202,7 @@ export class TransactionService {
           gatewayStatus: result.gatewayStatus,
           ...(result.status === "successful"
             ? {
+              transactionStatus: "paid",
               paidAt: new Date(),
               trackingId: await generateTrackingId(),
               delivery_code: await generateOtp(),
