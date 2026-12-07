@@ -30,10 +30,10 @@ const appSettings = {
   api: {
     baseUrl: normalizeEnvValue(process.env.API_BASE_URL)
       || normalizeEnvValue(process.env.APP_BASE_URL)
-      || "http://localhost:5000",
+      || "http://localhost:3000",
     redirectUrl: normalizeEnvValue(process.env.REDIRECT_BASE_URL)
       || normalizeEnvValue(process.env.REDIRECT_BASE_URL)
-      || "http://localhost:5173"
+      || "http://localhost:3000"
   },
   redis: {
     redisHost: process.env.REDIS_URL ?? '',
