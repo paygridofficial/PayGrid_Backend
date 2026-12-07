@@ -109,7 +109,7 @@ paths:
             example:
               name: Jane Doe
               email: jane@example.com
-              phone_number: 09123459574
+              phone_number: "09123454345"
       responses:
         '200':
           description: Payment initialized successfully
@@ -438,6 +438,7 @@ components:
       required:
         - name
         - email
+        - phone_number
       properties:
         name:
           type: string
@@ -448,6 +449,10 @@ components:
           type: string
           format: email
           example: jane@example.com
+        phone_number:
+          type: string
+          format: email
+          example: 09123454345
 
     PayLinkResponse:
       type: object
