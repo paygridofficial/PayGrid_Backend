@@ -97,7 +97,7 @@ paths:
       tags:
         - Payment Links
       summary: Initialize payment for a payment link
-      description: Starts an NGN payment session for a valid payment link using the customer's details. Calling it again for the same link returns the same checkout URL while the payment is still pending.
+      description: Starts an NGN payment session for a valid payment link using the customer's details. The Kora checkout amount is the item total plus the service charge. Calling it again for the same link returns the same checkout URL while the payment is still pending.
       parameters:
         - $ref: '#/components/parameters/LinkRefQuery'
       requestBody:
@@ -141,7 +141,7 @@ paths:
       tags:
         - Verify Payment
       summary: Verify a payment transaction
-      description: Called by the payment page after the customer returns from Kora. Confirms the payment with Kora, holds the money in escrow on success, and sends the customer their tracking ID and delivery code by email.
+      description: Called by the payment page after the customer returns from Kora. Confirms the payment with Kora, sets the transaction status to paid, holds the money in escrow on success, and sends the customer their tracking ID and delivery code by email.
       parameters:
         - $ref: '#/components/parameters/VerifyReferenceQuery'
       responses:
@@ -209,7 +209,7 @@ paths:
       tags:
         - Transactions
       summary: List my transactions
-      description: Returns a paginated list of the logged-in business's transactions, newest first. The delivery code is never included.
+      description: Returns a paginated list of the logged-in business's transactions, newest first. Without a status, all transactions are returned. The delivery code is never included.
       security:
         - bearerAuth: []
       parameters:
@@ -235,7 +235,7 @@ paths:
         - name: status
           in: query
           required: false
-          description: Filter by payment status. Other values are ignored.
+          description: Filter by payment status. If omitted, or if the value is not one of the listed ones, all transactions are returned.
           schema:
             type: string
             enum: [pending, successful, failed]
@@ -277,12 +277,6 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/GetOneTransactionResponse'
-        '400':
-          description: Invalid transaction id
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '401':
           description: Unauthorized
           content:
@@ -290,7 +284,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: Transaction not found
+          description: Transaction not found, or the id is invalid
           content:
             application/json:
               schema:
@@ -451,8 +445,10 @@ components:
           example: jane@example.com
         phone_number:
           type: string
-          format: email
-          example: 09123454345
+          description: Customer phone number
+          minLength: 10
+          maxLength: 15
+          example: "09123454345"
 
     PayLinkResponse:
       type: object
@@ -556,6 +552,7 @@ components:
         trackingId:
           type: string
           nullable: true
+          description: Created when the payment is confirmed
           example: TRK-83920475
         client_name:
           type: string
@@ -564,6 +561,9 @@ components:
           type: string
           format: email
           example: jane@example.com
+        client_phone:
+          type: string
+          example: "09123454345"
         amount:
           type: number
           example: 45000
@@ -582,9 +582,9 @@ components:
           example: successful
         transactionStatus:
           type: string
-          description: Order status
+          description: Order status. Starts as awaiting_payment and becomes paid when the payment is confirmed.
           enum: [awaiting_payment, paid, shipped, delivered, released, disputed, refunded]
-          example: awaiting_payment
+          example: paid
         gatewayStatus:
           type: string
           example: success

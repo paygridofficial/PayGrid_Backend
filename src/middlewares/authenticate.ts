@@ -1,3 +1,4 @@
+
 import type { NextFunction, Request, Response } from "express";
 import appSettings from "../config/environment";
 import { verifyToken } from "../utils/token";
@@ -35,6 +36,20 @@ export const authenticate = async (req: Request, _res: Response, next: NextFunct
   } catch (error) {
     next(error);
   }
+};
+
+export const authorize = (role: string) => {
+  return (req: Request, _res: Response, next: NextFunction): void => {
+    if (!req.user) {
+      return next(httpError("Authentication is required.", 401));
+    }
+
+    if (req.user.role !== role) {
+      return next(httpError("You are not authorized to access this resource.", 403));
+    }
+
+    next();
+  };
 };
 
 export default authenticate;

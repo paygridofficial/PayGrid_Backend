@@ -1,5 +1,14 @@
-import { Types, UpdateQuery } from "mongoose";
-import { ITransactionInitializationRequest, IPaymentInitializationResponse, ITransactionInterface, IPaymentVerificationResponse, IPaymentWebhookPayload, PaymentSource, PaymentStatus, } from "../../interface/business.interface/transaction";
+import { QueryFilter, Types, UpdateQuery } from "mongoose";
+import {
+  ITransactionInitializationRequest,
+  IPaymentInitializationResponse,
+  ITransactionInterface,
+  IPaymentVerificationResponse,
+  IPaymentWebhookPayload,
+  PAYMENT_STATUSES,
+  PaymentSource,
+  PaymentStatus,
+} from "../../interface/business.interface/transaction";
 import { transactionRepository } from "../../repositories/business.repo/transaction";
 import { walletRepository } from "../../repositories/business.repo/wallet";
 import { businessRepository } from "../../repositories/auth.repo/auth";
@@ -107,7 +116,7 @@ export class TransactionService {
 
     const email = request.client_email.trim().toLowerCase();
     const name = toTitleCase(request.client_name);
-    const phone = formatPhone(request.client_phone)
+    const phone = formatPhone(request.client_phone);
     const reference = request.reference ?? (await generateReference());
 
     const existing = await transactionRepository.findReference(reference);
@@ -168,6 +177,7 @@ export class TransactionService {
       );
 
       if (!updated) return false;
+
       await walletRepository.creditPending(updated.businessId.toString(), updated.amount, session);
       return true;
     });
@@ -204,11 +214,11 @@ export class TransactionService {
           gatewayStatus: result.gatewayStatus,
           ...(result.status === "successful"
             ? {
-              transactionStatus: "paid",
-              paidAt: new Date(),
-              trackingId: await generateTrackingId(),
-              delivery_code: await generateOtp(),
-            }
+                transactionStatus: "paid",
+                paidAt: new Date(),
+                trackingId: await generateTrackingId(),
+                delivery_code: await generateOtp(),
+              }
             : {}),
           ...(result.status === "failed" ? { failureReason: result.failureReason } : {}),
         },
@@ -217,7 +227,6 @@ export class TransactionService {
 
       if (result.status === "successful") {
         await this.settleSuccessfulPayment(existing, allowedCurrent, update);
-        await walletRepository.update(update.businessId, { pendingBalance: update.amount });
       } else {
         await transactionRepository.updateStatusByReference(reference, allowedCurrent, update);
       }
@@ -233,6 +242,19 @@ export class TransactionService {
 
   async processWebhook(payload: IPaymentWebhookPayload): Promise<IPaymentVerificationResponse> {
     return this.confirmPayment(payload.data.reference, "webhook");
+  }
+
+  async getAll(
+    businessId: string,
+    options: { status?: unknown; offset: number; limit: number }
+  ): Promise<{ items: ITransactionInterface[]; total: number }> {
+    const filter: QueryFilter<ITransactionInterface> = { businessId };
+
+    if (typeof options.status === "string" && PAYMENT_STATUSES.includes(options.status as PaymentStatus)) {
+      filter.status = options.status as PaymentStatus;
+    }
+
+    return transactionRepository.findAll(filter, { offset: options.offset, limit: options.limit });
   }
 
   async getOne(id: string, businessId: string): Promise<ITransactionInterface> {

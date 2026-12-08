@@ -24,8 +24,8 @@ export const createTransactionLinkHandler = async (req: Request, res: Response, 
     const businessId = getParamString(req.user?.id, "id");
     const files = (req.files as Express.Multer.File[] | undefined) ?? [];
     const fields = validate(req.body, createLinkSchema);
-
     let pictures: UploadedImage[] = [];
+    
     try {
       pictures = await uploadImagesToCloudinary(files, PRODUCT_FOLDER);
 
@@ -87,6 +87,61 @@ export const payTransactionLinkHandler = async (req: Request, res: Response, nex
   }
 };
 
+export const verifyPaymentHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const reference = req.query.reference;
+    if (typeof reference !== "string" || reference.trim().length === 0) {
+      throw new Error("Payment reference is required.");
+    }
+
+    const result = await transactionService.confirmPayment(reference.trim(), "verify");
+
+    return res.status(200).json({
+      status: true,
+      message: "Payment verification completed.",
+      data: result,
+    });
+  } catch (error) {
+    logger.error("Error occurred while verifying payment:", error);
+    next(error);
+  }
+};
+
+export const getAllHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const page = Math.max(Number(req.query.page) || 1, 1);
+    const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
+    const offset = (page - 1) * limit;
+
+    const { items, total } = await transactionService.getAll(req.user!._id.toString(), {
+      status: req.query.status,
+      offset,
+      limit,
+    });
+
+    return res.status(200).json({
+      status: true,
+      data: items,
+      meta: buildPagination({ page, limit, offset }, total),
+    });
+  } catch (error) {
+    logger.error("Error occurred while fetching transactions:", error);
+    next(error);
+  }
+};
+
+export const getOneHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = getParamString(req.params.id, "id");
+    const transaction = await transactionService.getOne(id, req.user!._id.toString());
+
+    return res.status(200).json({ status: true, data: transaction });
+  } catch (error) {
+    logger.error("Error occurred while fetching transaction:", error);
+    next(error);
+  }
+};
+
 const HANDLED_EVENTS = new Set(["charge.success", "charge.failed"]);
 
 const NON_RETRYABLE_MESSAGES = new Set([
@@ -118,7 +173,7 @@ export const webhookHandler = async (req: Request, res: Response, next: NextFunc
           reference: requestBody.data.reference,
           reason: error.message,
         });
-        return res.status(200).json({ status: true, message: "Webhook acknowledged", correlationId: req.correlationId });
+        return res.status(200).json({ status: true, message: "Webhook acknowledged" });
       }
       throw error;
     }
@@ -130,66 +185,6 @@ export const webhookHandler = async (req: Request, res: Response, next: NextFunc
     });
   } catch (error) {
     logger.error("Error occurred while processing webhook:", error);
-    next(error);
-  }
-};
-
-export const verifyPaymentHandler = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const reference = req.query.reference;
-    if (typeof reference !== "string" || reference.trim().length === 0) {
-      throw new Error("Payment reference is required.");
-    }
-
-    const result = await transactionService.confirmPayment(reference.trim(), "verify");
-
-    return res.status(200).json({
-      status: true,
-      message: "Payment verification completed.",
-      data: result,
-    });
-  } catch (error) {
-    logger.error("Error occurred while verifying payment:", error);
-    next(error);
-  }
-};
-
-export const getAllHandler = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const page = Math.max(Number(req.query.page) || 1, 1);
-    const limit = Math.min(Math.max(Number(req.query.limit) || 20, 1), 100);
-    const offset = (page - 1) * limit;
-    const filter: Record<string, unknown> = { businessId: req.user!._id };
-    const status = req.query.status;
-    
-    if (typeof status === "string" && PAYMENT_STATUSES.includes(status as PaymentStatus)) {
-      filter.status = status;
-    }
-
-    const { items, total } = await transactionRepository.findAll(filter, { offset, limit });
-
-    return res.status(200).json({
-      status: true,
-      data: items,
-      meta: buildPagination({ page, limit, offset }, total),
-    });
-  } catch (error) {
-    logger.error("Error occurred while fetching transactions:", error);
-    next(error);
-  }
-};
-
-export const getOneHandler = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const id = getParamString(req.params.id, "id");
-    const transaction = await transactionService.getOne(id, String(req.user!._id));
-
-    return res.status(200).json({
-      status: true,
-      data: transaction,
-    });
-  } catch (error) {
-    logger.error("Error occurred while fetching transaction:", error);
     next(error);
   }
 };

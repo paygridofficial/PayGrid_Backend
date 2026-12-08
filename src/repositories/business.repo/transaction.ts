@@ -1,20 +1,31 @@
-import { ClientSession, UpdateQuery, type QueryFilter } from "mongoose";
+import { ClientSession, QueryFilter, Types, UpdateQuery } from "mongoose";
 import transactionModel from "../../models/business.model/transaction";
 import { ITransactionInterface, PaymentStatus } from "../../interface/business.interface/transaction";
 
 class TransactionRepository {
   async findById(id: string): Promise<ITransactionInterface | null> {
-    const transaction = await transactionModel.findById(id).exec();
-    return transaction ?? null;
+    const payment = await transactionModel.findById(id).exec();
+    return payment ?? null;
   }
 
-  async findOneForBusiness(id: string, businessId: string): Promise<ITransactionInterface | null> {
-    const transaction = await transactionModel
-      .findOne({ _id: id, businessId })
-      .select("-delivery_code")
-      .lean<ITransactionInterface>()
-      .exec();
-    return transaction ?? null;
+  async findEmail(email: string): Promise<ITransactionInterface | null> {
+    const payment = await transactionModel.findOne({ client_email: email.toLowerCase() }).exec();
+    return payment ?? null;
+  }
+
+  async findReference(reference: string): Promise<ITransactionInterface | null> {
+    const payment = await transactionModel.findOne({ reference }).exec();
+    return payment ?? null;
+  }
+
+  async findTrackingId(trackingId: string): Promise<ITransactionInterface | null> {
+    const payment = await transactionModel.findOne({ trackingId }).exec();
+    return payment ?? null;
+  }
+
+  async findDeliveryCode(reference: string, deliveryCode: string): Promise<ITransactionInterface | null> {
+    const payment = await transactionModel.findOne({ reference, delivery_code: deliveryCode }).exec();
+    return payment ?? null;
   }
 
   async findAll(
@@ -36,23 +47,15 @@ class TransactionRepository {
     return { items, total };
   }
 
-  async findEmail(email: string): Promise<ITransactionInterface | null> {
-    const transaction = await transactionModel.findOne({ client_email: email.toLowerCase() }).exec();
-    return transaction ?? null;
-  }
+  async findOneForBusiness(id: string, businessId: string): Promise<ITransactionInterface | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
 
-  async findReference(reference: string): Promise<ITransactionInterface | null> {
-    const transaction = await transactionModel.findOne({ reference }).exec();
-    return transaction ?? null;
-  }
+    const transaction = await transactionModel
+      .findOne({ _id: id, businessId })
+      .select("-delivery_code")
+      .lean<ITransactionInterface>()
+      .exec();
 
-  async findTrackingId(trackingId: string): Promise<ITransactionInterface | null> {
-    const transaction = await transactionModel.findOne({ trackingId }).exec();
-    return transaction ?? null;
-  }
-
-  async findDeliveryCode(reference: string, deliveryCode: string): Promise<ITransactionInterface | null> {
-    const transaction = await transactionModel.findOne({ reference, delivery_code: deliveryCode }).exec();
     return transaction ?? null;
   }
 
@@ -75,24 +78,24 @@ class TransactionRepository {
     update: UpdateQuery<ITransactionInterface>,
     session?: ClientSession
   ): Promise<ITransactionInterface | null> {
-    const transaction = await transactionModel
+    const payment = await transactionModel
       .findOneAndUpdate({ reference, status: { $in: allowedCurrent } }, update, { new: true, session })
       .exec();
-    return transaction ?? null;
+    return payment ?? null;
   }
 
   async claimNotification(
     reference: string,
     status: Extract<PaymentStatus, "successful" | "failed">
   ): Promise<ITransactionInterface | null> {
-    const transaction = await transactionModel
+    const payment = await transactionModel
       .findOneAndUpdate(
         { reference, status, lastNotifiedPaymentStatus: { $ne: status } },
         { $set: { lastNotifiedPaymentStatus: status, emailNotificationStatus: "pending" } },
         { new: true }
       )
       .exec();
-    return transaction ?? null;
+    return payment ?? null;
   }
 
   async markNotificationSent(reference: string): Promise<void> {
@@ -117,6 +120,25 @@ class TransactionRepository {
         }
       )
       .exec();
+  }
+
+  async setTransactionStatusByReference(
+    reference: string,
+    allowedCurrent: NonNullable<ITransactionInterface["transactionStatus"]>[],
+    next: NonNullable<ITransactionInterface["transactionStatus"]>,
+    session?: ClientSession,
+    refundedAmount?: number
+  ): Promise<(ITransactionInterface & { _id: Types.ObjectId }) | null> {
+    const transaction = await transactionModel
+      .findOneAndUpdate(
+        { reference, transactionStatus: { $in: allowedCurrent } },
+        { $set: { transactionStatus: next, ...(refundedAmount !== undefined ? { refundedAmount } : {}) } },
+        { new: true, session }
+      )
+      .lean<ITransactionInterface & { _id: Types.ObjectId }>()
+      .exec();
+
+    return transaction ?? null;
   }
 }
 

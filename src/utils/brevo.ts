@@ -41,6 +41,9 @@ const formatMoney = (amount: number, currency: string): string => {
   }
 };
 
+const formatDateTime = (date: Date): string =>
+  new Intl.DateTimeFormat("en-NG", { dateStyle: "medium", timeStyle: "short", timeZone: "Africa/Lagos" }).format(new Date(date));
+
 export class BrevoEmailService {
   private client: TransactionalEmailsApi | null = null;
 
@@ -245,7 +248,7 @@ export class BrevoEmailService {
       eyebrow: "NEW ORDER",
       bodyHtml: `
         ${emailParagraph(`Hello ${safeName},`)}
-        ${emailParagraph("A customer has paid for an order. The money is now held safely by PayGrid.")}
+        ${emailParagraph("A customer has paid for an order. The payment is secured by PayGrid.")}
         ${emailDetails([
           { label: "Customer", value: options.customerName },
           { label: "Amount", value: amount },
@@ -259,7 +262,7 @@ export class BrevoEmailService {
       to: [{ email: options.email, name: options.name }],
       subject: "New payment received | PayGrid",
       htmlContent,
-      textContent: `Hello ${options.name ?? "there"},\n\nA customer has paid for an order. Customer: ${options.customerName}. Amount: ${amount}. Reference: ${options.reference}. The money is held by PayGrid. Please prepare and send out the order.`,
+      textContent: `Hello ${options.name ?? "there"},\n\nA customer has paid for an order. Customer: ${options.customerName}. Amount: ${amount}. Reference: ${options.reference}. The payment is secured by PayGrid. Please prepare and send out the order.`,
       tags: ["business-payment-alert"],
     });
   }
@@ -297,6 +300,127 @@ export class BrevoEmailService {
       htmlContent,
       textContent: `Hello ${options.name ?? "there"},\n\nWe could not confirm your payment. Amount: ${amount}. Reference: ${options.reference}.${failureReason ? ` Reason: ${failureReason}.` : ""} If your account was debited, contact support.`,
       tags: ["payment-failed"],
+    });
+  }
+
+  async sendDisputeOpenedEmail(options: {
+    audience: "customer" | "business";
+    email: string;
+    name?: string;
+    customerName: string;
+    amount: number;
+    currency: string;
+    reference: string;
+    reason: string;
+    description: string;
+    respondBy: Date;
+  }): Promise<EmailSendResult> {
+    const isCustomer = options.audience === "customer";
+    const safeName = escapeEmailHtml(options.name?.trim() || "there");
+    const amount = formatMoney(options.amount, options.currency);
+    const respondBy = formatDateTime(options.respondBy);
+
+    const title = isCustomer ? "We received your dispute" : "A dispute was raised on an order";
+    const intro = isCustomer
+      ? `We have received your dispute. The vendor has until ${respondBy} to respond. After that, PayGrid reviews everything and makes the final decision. The vendor will not be paid for this order in the meantime.`
+      : `A customer has raised a dispute on one of your orders. Your payout for this order is paused until PayGrid reviews it. Please log in and reply with your side and any evidence, such as shipping proof or chat screenshots, before ${respondBy}.`;
+    const notice = isCustomer
+      ? "You do not need to do anything else for now. We will email you as soon as a decision is made."
+      : "If you do not reply in time, PayGrid will review the dispute using the customer's evidence only.";
+
+    const htmlContent = buildEmailLayout({
+      title,
+      previewText: `Dispute update for reference ${options.reference}.`,
+      eyebrow: "DISPUTE UPDATE",
+      bodyHtml: `
+        ${emailParagraph(`Hello ${safeName},`)}
+        ${emailParagraph(escapeEmailHtml(intro))}
+        ${emailDetails([
+          ...(isCustomer ? [] : [{ label: "Customer", value: options.customerName }]),
+          { label: "Reference", value: options.reference },
+          { label: "Amount", value: amount },
+          { label: "Reason", value: options.reason },
+          { label: "Details", value: options.description },
+          { label: "Reply by", value: respondBy },
+        ])}
+        ${emailNotice(escapeEmailHtml(notice), "warning")}
+      `,
+    });
+
+    return this.sendEmail({
+      to: [{ email: options.email, name: options.name }],
+      subject: isCustomer ? "We received your dispute | PayGrid" : "Action needed: a dispute was raised on an order | PayGrid",
+      htmlContent,
+      textContent: `Hello ${options.name ?? "there"},\n\n${intro} Reference: ${options.reference}. Amount: ${amount}. Reason: ${options.reason}. Details: ${options.description}\n\n${notice}`,
+      tags: [isCustomer ? "dispute-opened-customer" : "dispute-opened-business"],
+    });
+  }
+
+  async sendDisputeDecisionEmail(options: {
+    audience: "customer" | "business";
+    outcome: "release" | "refund" | "split";
+    email: string;
+    name?: string;
+    customerName: string;
+    amount: number;
+    currency: string;
+    refundAmount: number;
+    reference: string;
+    reason: string;
+  }): Promise<EmailSendResult> {
+    const isCustomer = options.audience === "customer";
+    const safeName = escapeEmailHtml(options.name?.trim() || "there");
+    const amount = formatMoney(options.amount, options.currency);
+    const refund = formatMoney(options.refundAmount, options.currency);
+    const remainder = formatMoney(options.amount - options.refundAmount, options.currency);
+
+    let title: string;
+    let intro: string;
+
+    if (options.outcome === "release") {
+      title = isCustomer ? "Your dispute was reviewed" : "A dispute on your order was decided in your favour";
+      intro = isCustomer
+        ? "PayGrid reviewed your dispute and decided in the vendor's favour. The payment will be released to the vendor."
+        : "PayGrid reviewed the dispute on this order and decided in your favour. Your payout for this order will proceed.";
+    } else if (options.outcome === "refund") {
+      title = isCustomer ? "Your dispute was decided in your favour" : "A dispute on your order was decided for the buyer";
+      intro = isCustomer
+        ? `PayGrid reviewed your dispute and decided in your favour. You will be refunded ${refund}.`
+        : `PayGrid reviewed the dispute on this order and decided in the buyer's favour. The buyer will be refunded ${refund} and there will be no payout for this order.`;
+    } else {
+      title = isCustomer ? "Your dispute was decided with a partial refund" : "A dispute on your order was split";
+      intro = isCustomer
+        ? `PayGrid reviewed your dispute and decided on a split. You will be refunded ${refund} and the remaining ${remainder} will be released to the vendor.`
+        : `PayGrid reviewed the dispute on this order and decided on a split. The buyer will be refunded ${refund} and the remaining ${remainder} will be paid out to you.`;
+    }
+
+    const outcomeLabel = { release: "Released to vendor", refund: "Refunded to buyer", split: "Split" }[options.outcome];
+
+    const htmlContent = buildEmailLayout({
+      title,
+      previewText: `Dispute decision for reference ${options.reference}.`,
+      eyebrow: "DISPUTE DECISION",
+      bodyHtml: `
+        ${emailParagraph(`Hello ${safeName},`)}
+        ${emailParagraph(escapeEmailHtml(intro))}
+        ${emailDetails([
+          ...(isCustomer ? [] : [{ label: "Customer", value: options.customerName }]),
+          { label: "Reference", value: options.reference },
+          { label: "Order amount", value: amount },
+          { label: "Decision", value: outcomeLabel },
+          ...(options.refundAmount > 0 ? [{ label: "Refund amount", value: refund }] : []),
+          { label: "Reason", value: options.reason },
+        ])}
+        ${emailNotice("This decision is final. If you have a question, contact support and include the reference above.", "neutral")}
+      `,
+    });
+
+    return this.sendEmail({
+      to: [{ email: options.email, name: options.name }],
+      subject: "Dispute decision | PayGrid",
+      htmlContent,
+      textContent: `Hello ${options.name ?? "there"},\n\n${intro} Reference: ${options.reference}. Order amount: ${amount}. Decision: ${outcomeLabel}. Reason: ${options.reason}\n\nThis decision is final.`,
+      tags: [`dispute-${options.outcome}-${options.audience}`],
     });
   }
 }

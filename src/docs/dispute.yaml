@@ -1,0 +1,701 @@
+openapi: 3.0.0
+info:
+  title: PayGrid Disputes API
+  version: 1.0.0
+  description: |
+    A buyer pays through a PayGrid link and the vendor is not paid out right away. If something goes wrong, the buyer raises a dispute, the vendor replies, and PayGrid makes the final decision (release, refund or split).
+    Amounts are in naira. Money movement is simulated for now: the order status and the decision are recorded, but no real money is moved.
+
+servers:
+  - url: https://paygrid-backend.onrender.com/api/v1
+    description: Production server
+  - url: http://localhost:3000/api/v1
+    description: Local development server
+
+tags:
+  - name: Buyer Disputes
+    description: Public routes for the buyer (no login)
+  - name: Vendor Disputes
+    description: Routes for the logged-in vendor
+  - name: Admin Disputes
+    description: PayGrid review and decision. Needs the x-admin-key header.
+
+paths:
+  /disputes:
+    post:
+      tags:
+        - Buyer Disputes
+      summary: Raise a dispute
+      description: |
+        Public route. The buyer is identified by the order reference and the email used to pay.
+        Allowed only while the order is paid, shipped or delivered, and inside the dispute window.
+        The order becomes disputed and the vendor's payout is paused. The vendor has 48 hours (respondBy) to reply.
+        Safe to repeat: a second submit for the same order returns the existing dispute with status 200 and creates nothing new.
+        Both the buyer and the vendor are emailed.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/CreateDisputeRequest'
+      responses:
+        '201':
+          description: Dispute raised
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyerDisputeResponse'
+        '200':
+          description: A dispute already exists for this order. It is returned unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BuyerDisputeResponse'
+        '400':
+          description: Invalid fields, too many photos, a photo over 5 MB, or a file that is not a JPG, PNG or WebP image
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Order not found, or the email does not match
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Payment not completed, the order can no longer be disputed, or the dispute window has closed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+    get:
+      tags:
+        - Vendor Disputes
+      summary: List my disputes
+      description: Returns a paginated list of the logged-in vendor's disputes, with status and respondBy. Without a status, all disputes are returned. The buyer's phone number is not included.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/SortBy'
+        - $ref: '#/components/parameters/Order'
+      responses:
+        '200':
+          description: Disputes retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetAllDisputesResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /disputes/{id}:
+    get:
+      tags:
+        - Vendor Disputes
+      summary: Get one dispute
+      description: Returns the reason, description, evidence URLs, the vendor's own response and the resolution if there is one. The buyer's phone number is not included.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DisputeId'
+      responses:
+        '200':
+          description: Dispute retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetOneDisputeResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Dispute not found, or the id is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /disputes/{id}/reply:
+    post:
+      tags:
+        - Vendor Disputes
+      summary: Reply to a dispute
+      description: |
+        The vendor sends a message and optional evidence photos (shipping proof, chat screenshots).
+        Allowed once, while the dispute is awaiting_vendor and before respondBy. The dispute then becomes under_review.
+        If the vendor does not reply by respondBy, PayGrid reviews the buyer's evidence only.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DisputeId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReplyDisputeRequest'
+      responses:
+        '200':
+          description: Reply sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetOneDisputeResponse'
+        '400':
+          description: Invalid message, too many photos, a photo over 5 MB, or a file that is not a JPG, PNG or WebP image
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Dispute not found, or the id is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Already replied, the dispute is closed, or the response window has closed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /admin/disputes:
+    get:
+      tags:
+        - Admin Disputes
+      summary: List all disputes (admin)
+      description: Returns a paginated list of every dispute, with the buyer's phone number and the audit trail, so PayGrid can investigate.
+      security:
+        - adminKey: []
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Status'
+        - $ref: '#/components/parameters/SortBy'
+        - $ref: '#/components/parameters/Order'
+      responses:
+        '200':
+          description: Disputes retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetAllDisputesResponse'
+        '401':
+          description: Missing or wrong admin key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '503':
+          description: Admin access is not configured on the server
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /admin/disputes/{id}:
+    get:
+      tags:
+        - Admin Disputes
+      summary: Get one dispute (admin)
+      description: Returns any dispute with the order details, the buyer's phone number and the audit trail.
+      security:
+        - adminKey: []
+      parameters:
+        - $ref: '#/components/parameters/DisputeId'
+      responses:
+        '200':
+          description: Dispute retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetOneDisputeResponse'
+        '401':
+          description: Missing or wrong admin key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Dispute not found, or the id is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /admin/disputes/{id}/resolve:
+    patch:
+      tags:
+        - Admin Disputes
+      summary: Resolve a dispute (admin)
+      description: |
+        PayGrid's decision is final. It can be made once the vendor has replied, or after respondBy has passed.
+        release: the vendor wins. The order becomes released.
+        refund: the buyer wins. The order becomes refunded and the buyer is refunded the full amount.
+        split: the order becomes released with a refunded amount. refundAmount is required and must be more than 0 and less than the order amount.
+        The buyer and the vendor are both emailed. Money movement is simulated.
+      security:
+        - adminKey: []
+      parameters:
+        - $ref: '#/components/parameters/DisputeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ResolveDisputeRequest'
+            example:
+              outcome: split
+              refundAmount: 20000
+              reason: The item arrived but one part was missing. Partial refund agreed.
+      responses:
+        '200':
+          description: Dispute resolved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetOneDisputeResponse'
+        '400':
+          description: Empty or invalid body, or a split amount that is not between 0 and the order amount
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or wrong admin key
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Dispute or order not found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: Already resolved, the vendor can still respond, or the order is no longer in dispute
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    adminKey:
+      type: apiKey
+      in: header
+      name: x-admin-key
+
+  parameters:
+    DisputeId:
+      name: id
+      in: path
+      required: true
+      description: Dispute id (MongoDB ObjectId)
+      schema:
+        type: string
+        example: 6c2f4a10cdd2556aeb7381a9
+    Page:
+      name: page
+      in: query
+      required: false
+      description: Page number (default 1)
+      schema:
+        type: integer
+        minimum: 1
+        default: 1
+        example: 1
+    Limit:
+      name: limit
+      in: query
+      required: false
+      description: Items per page (default 20, maximum 100)
+      schema:
+        type: integer
+        minimum: 1
+        maximum: 100
+        default: 20
+        example: 20
+    Status:
+      name: status
+      in: query
+      required: false
+      description: Filter by dispute status. If omitted, or not one of the listed values, all disputes are returned.
+      schema:
+        type: string
+        enum: [awaiting_vendor, under_review, resolved]
+        example: awaiting_vendor
+    SortBy:
+      name: sortBy
+      in: query
+      required: false
+      description: Field to sort by (default createdAt)
+      schema:
+        type: string
+        enum: [createdAt, updatedAt, status, respondBy]
+        default: createdAt
+        example: respondBy
+    Order:
+      name: order
+      in: query
+      required: false
+      description: Sort direction (default desc)
+      schema:
+        type: string
+        enum: [asc, desc]
+        default: desc
+        example: asc
+
+  schemas:
+    CreateDisputeRequest:
+      type: object
+      required:
+        - reference
+        - email
+        - phone
+        - reason
+        - description
+      properties:
+        reference:
+          type: string
+          description: The order's transaction reference
+          example: PG-A1B2C3D4E5
+        email:
+          type: string
+          format: email
+          description: The email used at payment. It proves the buyer is the buyer.
+          example: jane@example.com
+        phone:
+          type: string
+          description: A number PayGrid can call to investigate. Only PayGrid sees it.
+          minLength: 10
+          maxLength: 20
+          example: "09123454345"
+        reason:
+          type: string
+          enum: [not_received, wrong_item, damaged, not_as_described]
+          example: damaged
+        description:
+          type: string
+          minLength: 10
+          maxLength: 1000
+          example: The screen arrived cracked and the box was open.
+        photos:
+          type: array
+          maxItems: 5
+          description: Up to 5 photos (JPG, PNG or WebP, 5 MB each). Optional.
+          items:
+            type: string
+            format: binary
+
+    ReplyDisputeRequest:
+      type: object
+      required:
+        - message
+      properties:
+        message:
+          type: string
+          minLength: 5
+          maxLength: 1000
+          example: I shipped the item on Monday. The rider's number is on the attached photo.
+        photos:
+          type: array
+          maxItems: 5
+          description: Up to 5 photos (JPG, PNG or WebP, 5 MB each). Optional.
+          items:
+            type: string
+            format: binary
+
+    ResolveDisputeRequest:
+      type: object
+      required:
+        - outcome
+        - reason
+      properties:
+        outcome:
+          type: string
+          enum: [release, refund, split]
+          example: split
+        refundAmount:
+          type: number
+          description: Required for a split. Naira. More than 0 and less than the order amount. Ignored for release and refund.
+          example: 20000
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 1000
+          description: Written reason. It is included in the emails.
+          example: The item arrived but one part was missing. Partial refund agreed.
+
+    VendorResponse:
+      type: object
+      nullable: true
+      properties:
+        message:
+          type: string
+          example: I shipped the item on Monday.
+        evidence:
+          type: array
+          items:
+            type: string
+          example: [https://res.cloudinary.com/demo/image/upload/paygrid/disputes/vendor/waybill.jpg]
+        respondedAt:
+          type: string
+          format: date-time
+
+    Resolution:
+      type: object
+      nullable: true
+      properties:
+        outcome:
+          type: string
+          enum: [release, refund, split]
+          example: split
+        refundAmount:
+          type: number
+          description: Naira. 0 for release, the full order amount for refund.
+          example: 20000
+        reason:
+          type: string
+          example: The item arrived but one part was missing. Partial refund agreed.
+        resolvedAt:
+          type: string
+          format: date-time
+        moneyMovement:
+          type: string
+          enum: [simulated]
+          description: No real money has moved. The decision and the order status are recorded only.
+          example: simulated
+
+    DisputeEvent:
+      type: object
+      properties:
+        type:
+          type: string
+          enum: [raised, vendor_replied, resolved]
+          example: raised
+        at:
+          type: string
+          format: date-time
+        by:
+          type: string
+          enum: [buyer, vendor, admin]
+          example: buyer
+        actorId:
+          type: string
+
+    DisputeOrder:
+      type: object
+      description: Order details. Only present on vendor and admin views.
+      properties:
+        reference:
+          type: string
+          example: PG-A1B2C3D4E5
+        trackingId:
+          type: string
+          example: TRK-83920475
+        amount:
+          type: number
+          example: 45000
+        currency:
+          type: string
+          example: NGN
+        client_name:
+          type: string
+          example: Jane Doe
+        client_email:
+          type: string
+          format: email
+          example: jane@example.com
+        client_phone:
+          type: string
+          description: Admin routes only
+          example: "09123454345"
+        item:
+          type: object
+          additionalProperties: true
+        transactionStatus:
+          type: string
+          enum: [awaiting_payment, paid, shipped, delivered, released, disputed, refunded, cancelled, expired]
+          example: disputed
+        refundedAmount:
+          type: number
+          description: Admin routes only
+          example: 20000
+
+    BuyerDispute:
+      type: object
+      description: What the buyer sees. No phone number and no vendor details.
+      properties:
+        id:
+          type: string
+          example: 6c2f4a10cdd2556aeb7381a9
+        reference:
+          type: string
+          example: PG-A1B2C3D4E5
+        status:
+          type: string
+          enum: [awaiting_vendor, under_review, resolved]
+          example: awaiting_vendor
+        reason:
+          type: string
+          enum: [not_received, wrong_item, damaged, not_as_described]
+          example: damaged
+        description:
+          type: string
+          example: The screen arrived cracked and the box was open.
+        evidence:
+          type: array
+          items:
+            type: string
+          example: [https://res.cloudinary.com/demo/image/upload/paygrid/disputes/buyer/crack.jpg]
+        respondBy:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+        resolution:
+          $ref: '#/components/schemas/Resolution'
+
+    Dispute:
+      type: object
+      description: Vendor and admin view
+      properties:
+        id:
+          type: string
+          example: 6c2f4a10cdd2556aeb7381a9
+        reference:
+          type: string
+          example: PG-A1B2C3D4E5
+        order:
+          $ref: '#/components/schemas/DisputeOrder'
+        status:
+          type: string
+          enum: [awaiting_vendor, under_review, resolved]
+          example: under_review
+        reason:
+          type: string
+          enum: [not_received, wrong_item, damaged, not_as_described]
+          example: damaged
+        description:
+          type: string
+          example: The screen arrived cracked and the box was open.
+        evidence:
+          type: array
+          items:
+            type: string
+        vendorResponse:
+          $ref: '#/components/schemas/VendorResponse'
+        respondBy:
+          type: string
+          format: date-time
+        resolution:
+          $ref: '#/components/schemas/Resolution'
+        createdAt:
+          type: string
+          format: date-time
+        phone:
+          type: string
+          description: Admin routes only
+          example: "09123454345"
+        events:
+          type: array
+          description: Audit trail. Admin routes only.
+          items:
+            $ref: '#/components/schemas/DisputeEvent'
+
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        offset:
+          type: integer
+          example: 0
+        total:
+          type: integer
+          example: 12
+        totalPages:
+          type: integer
+          example: 1
+        hasNextPage:
+          type: boolean
+          example: false
+        hasPreviousPage:
+          type: boolean
+          example: false
+
+    BuyerDisputeResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Dispute raised successfully. We have emailed you and the vendor.
+        data:
+          $ref: '#/components/schemas/BuyerDispute'
+
+    GetAllDisputesResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/Dispute'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    GetOneDisputeResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+        data:
+          $ref: '#/components/schemas/Dispute'
+
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Order not found.

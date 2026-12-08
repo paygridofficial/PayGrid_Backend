@@ -69,3 +69,55 @@ export const complaintImageFields = [
   { name: "orderedProducts", maxCount: 3 },
   { name: "deliveredProducts", maxCount: 3 },
 ];
+
+export const MAX_EVIDENCE_FILES = 5;
+const MAX_EVIDENCE_BYTES = 5 * 1024 * 1024;
+const ALLOWED_TYPES = new Set(["image/jpeg", "image/png", "image/webp"]);
+
+export const disputeEvidenceUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_EVIDENCE_BYTES, files: MAX_EVIDENCE_FILES },
+  fileFilter: (_req, file, cb) => {
+    if (ALLOWED_TYPES.has(file.mimetype)) {
+      cb(null, true);
+      return;
+    }
+    cb(badRequest("Only JPG, PNG or WebP images are allowed."));
+  },
+});
+
+const hasImageSignature = (buffer: Buffer): boolean => {
+  const isJpeg =
+    buffer.length > 3 &&
+    buffer[0] === 0xff &&
+    buffer[1] === 0xd8 &&
+    buffer[2] === 0xff;
+
+  const isPng =
+    buffer.length > 8 &&
+    buffer.subarray(0, 8).equals(
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])
+    );
+
+  const isWebp =
+    buffer.length > 12 &&
+    buffer.subarray(0, 4).toString("ascii") === "RIFF" &&
+    buffer.subarray(8, 12).toString("ascii") === "WEBP";
+
+  return isJpeg || isPng || isWebp;
+};
+
+export const verifyEvidenceImages = (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): void => {
+  const files = Array.isArray(req.files) ? req.files : [];
+
+  if (files.some((file) => !hasImageSignature(file.buffer))) {
+    next(badRequest("One or more files are not valid JPG, PNG or WebP images."));
+    return;
+  }
+
+  next();
+};

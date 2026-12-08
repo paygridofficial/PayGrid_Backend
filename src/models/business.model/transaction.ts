@@ -2,7 +2,7 @@ import { Schema, model } from "mongoose";
 import { ITransactionInterface, PAYMENT_NOTIFICATION_STATUSES, PAYMENT_STATUSES, TRANSACTION_STATUSES } from "../../interface/business.interface/transaction";
 
 const transactionSchema = new Schema<ITransactionInterface>({
-  businessId: { type: Schema.Types.ObjectId, required: true, index: true },
+  businessId: { type: Schema.Types.ObjectId, ref: "businesses", required: true, index: true },
   client_name: { type: String, required: true, trim: true },
   client_email: { type: String, required: true, trim: true, lowercase: true, index: true },
   client_phone: { type: String, required: true, trim: true, lowercase: true, index: true },
