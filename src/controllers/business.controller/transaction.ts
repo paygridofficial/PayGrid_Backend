@@ -4,8 +4,8 @@ import logger from "../../utils/logger";
 import { getParamString } from "../../helper/params";
 import validate from "../../middlewares/validation";
 import { paymentLinkService } from "../../services/business.sevice/paymentLink";
-import { createLinkSchema, payLinkSchema } from "../../schema/business.schema/transaction";
-import { IPaymentWebhookPayload, PAYMENT_STATUSES, PaymentStatus } from "../../interface/business.interface/transaction";
+import { createLinkSchema, payLinkSchema, trackingSchema, verifyTransactionOtpSchema } from "../../schema/business.schema/transaction";
+import { IPaymentWebhookPayload, ITrackingId, IVerifyTracking, PAYMENT_STATUSES, PaymentStatus } from "../../interface/business.interface/transaction";
 import { isValidKoraSignature } from "../../helper/kora";
 import { transactionService } from "../../services/business.sevice/transaction";
 import { transactionRepository } from "../../repositories/business.repo/transaction";
@@ -25,7 +25,7 @@ export const createTransactionLinkHandler = async (req: Request, res: Response, 
     const files = (req.files as Express.Multer.File[] | undefined) ?? [];
     const fields = validate(req.body, createLinkSchema);
     let pictures: UploadedImage[] = [];
-    
+
     try {
       pictures = await uploadImagesToCloudinary(files, PRODUCT_FOLDER);
 
@@ -185,6 +185,42 @@ export const webhookHandler = async (req: Request, res: Response, next: NextFunc
     });
   } catch (error) {
     logger.error("Error occurred while processing webhook:", error);
+    next(error);
+  }
+};
+
+
+export const trackingHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const requestBody = req.body;
+    if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
+    const validateRequestData = validate(requestBody, trackingSchema);
+    const transaction = await transactionService.getOneByTrackingId((validateRequestData as ITrackingId));
+
+    return res.status(200).json({ status: true, data: transaction });
+  } catch (error) {
+    logger.error("Error occurred while tracking transaction:", error);
+    next(error);
+  }
+};
+
+
+
+
+export const verifyTrackingHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const requestBody = req.body;
+    if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
+    const validateRequestData = validate(requestBody, verifyTransactionOtpSchema);
+    const data = await transactionService.verifyTracking(validateRequestData as IVerifyTracking);
+
+    return res.status(200).json({
+      status: true,
+      data
+    });
+  } catch (error) {
+    console.log("error:", error);
+    logger.error('Error occurred while verifying email:', error);
     next(error);
   }
 };

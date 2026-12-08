@@ -112,3 +112,12 @@ export interface IPaymentVerification {
   currency?: string;
   failureReason?: string;
 }
+
+export interface ITrackingId {
+  trackingId: string;
+}
+
+export interface IVerifyTracking {
+  email: string;
+  otp: string;
+}

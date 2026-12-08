@@ -8,6 +8,7 @@ import {
   PAYMENT_STATUSES,
   PaymentSource,
   PaymentStatus,
+  IVerifyTracking,
 } from "../../interface/business.interface/transaction";
 import { transactionRepository } from "../../repositories/business.repo/transaction";
 import { walletRepository } from "../../repositories/business.repo/wallet";
@@ -19,6 +20,7 @@ import { generateOtp, generateReference, generateTrackingId } from "../../helper
 import { formatPhone, toTitleCase } from "../../helper/titleCase";
 import { paymentService } from "../../services/business.sevice/payment";
 import appSettings from "../../config/environment";
+import { deleteCachedData, getCachedData, setCachedData } from "../../config/redis";
 
 const statusError = (message: string, statusCode: number) =>
   Object.assign(new Error(message), { statusCode });
@@ -214,11 +216,11 @@ export class TransactionService {
           gatewayStatus: result.gatewayStatus,
           ...(result.status === "successful"
             ? {
-                transactionStatus: "paid",
-                paidAt: new Date(),
-                trackingId: await generateTrackingId(),
-                delivery_code: await generateOtp(),
-              }
+              transactionStatus: "paid",
+              paidAt: new Date(),
+              trackingId: await generateTrackingId(),
+              delivery_code: await generateOtp(),
+            }
             : {}),
           ...(result.status === "failed" ? { failureReason: result.failureReason } : {}),
         },
@@ -260,6 +262,29 @@ export class TransactionService {
   async getOne(id: string, businessId: string): Promise<ITransactionInterface> {
     const transaction = await transactionRepository.findOneForBusiness(id, businessId);
     if (!transaction) throw statusError("Transaction not found.", 404);
+    return transaction;
+  }
+
+  async getOneByTrackingId(request: { trackingId: string }): Promise<{ client_name: string; client_email: string }> {
+    const transaction = await transactionRepository.findTrackingId(request.trackingId);
+    if (!transaction) throw statusError("Transaction not found.", 404);
+    const cacheKey = `${appSettings.cashedKey}${transaction.client_email}`;
+    const otp = await generateOtp();
+    await setCachedData(cacheKey, otp, 600);
+    await brevoEmailService.sendTrackingOtpEmail(transaction.client_email, otp, transaction.client_name);
+    return { client_name: transaction.client_email, client_email: transaction.client_email };
+  }
+
+  async verifyTracking(request: IVerifyTracking): Promise<ITransactionInterface> {
+    const normalizedEmail = request.email.trim().toLowerCase();
+    const otp = request.otp;
+    const transaction = await transactionRepository.findEmail(normalizedEmail);
+    if (!transaction) throw new Error("Transaction for this client does not exist.");
+    const cacheKey = `${appSettings.cashedKey}${normalizedEmail}`;
+    const cachedOtp = await getCachedData(cacheKey);
+    if (otp !== cachedOtp) throw new Error("Otp expired or invalid.");
+    await deleteCachedData(cacheKey);
+    logger.info(`Email verified successfully`);
     return transaction;
   }
 }

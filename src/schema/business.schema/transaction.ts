@@ -12,3 +12,12 @@ export const payLinkSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email"),
   phone_number: z.string().regex(/^0[789][01]\d{8}$/, "Enter a valid phone-number"),
 });
+
+export const trackingSchema = z.object({
+  trackingId: z.string("Tracking ID is required").trim()
+});
+
+export const verifyTransactionOtpSchema = z.object({
+  email: z.string().email("Enter a valid email"),
+  otp: z.string().length(6, "OTP must be 6 characters long")
+});

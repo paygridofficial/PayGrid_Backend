@@ -148,6 +148,30 @@ export class BrevoEmailService {
     });
   }
 
+  async sendTrackingOtpEmail(email: string, otp: string, name?: string): Promise<EmailSendResult> {
+    const safeName = escapeEmailHtml(name?.trim() || "there");
+    const htmlContent = buildEmailLayout({
+      title: "Verify your email",
+      previewText: `Your verification code is: ${otp}.`,
+      eyebrow: "ACCOUNT VERIFICATION",
+      bodyHtml: `
+        ${emailParagraph(`Hello ${safeName},`)}
+        ${emailParagraph("Use the verification code below to confirm your email address and track your order.")}
+        ${emailOtpCode(otp)}
+        ${emailNotice("This code expires in 10 minutes. For your security, do not share it with anyone.", "neutral")}
+        ${emailParagraph("If you did not request this code, you can safely ignore this email.", "font-size: 14px;")}
+      `,
+    });
+
+    return this.sendEmail({
+      to: [{ email, name }],
+      subject: "Verify your email | PayGrid",
+      htmlContent,
+      textContent: `Hello ${name ?? "there"},\n\nYour verification code is ${otp}. It expires in 10 minutes. Do not share this code with anyone.`,
+      tags: ["business-otp"],
+    });
+  }
+
   async sendPasswordResetEmail(email: string, otp: string, name?: string): Promise<EmailSendResult> {
     const safeName = escapeEmailHtml(name?.trim() || "there");
     const htmlContent = buildEmailLayout({
