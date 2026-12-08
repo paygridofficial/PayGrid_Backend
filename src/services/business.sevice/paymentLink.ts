@@ -88,7 +88,7 @@ class PaymentLinkService {
     };
   }
 
-  async pay(rawReference: string, customer: { name: string; email: string }): Promise<IPaymentInitializationResponse> {
+  async pay(rawReference: string, customer: { name: string; email: string, phone_number: string }): Promise<IPaymentInitializationResponse> {
     const { reference, link } = await this.get(rawReference);
 
     return transactionService.initializePayment({
@@ -97,6 +97,7 @@ class PaymentLinkService {
       currency: "NGN",
       client_name: customer.name,
       client_email: customer.email,
+      client_phone: customer.phone_number,
       reference,
       item: link.item,
     });
