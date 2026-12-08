@@ -13,10 +13,10 @@ const transactionSchema = new Schema<ITransactionInterface>({
   trackingId: { type: String, trim: true },
   item: {
     name: { type: String, trim: true },
-    description: { type: String, trim: true },
+    description: { type: String, trim: true, required: true },
     quantity: { type: Number },
     unit_price: { type: Number },
-    pictures: [{ _id: false, url: String, public_id: String }],
+    pictures: [{ _id: false, url: { type: String, trim: true, required: true }, public_id: { type: String, trim: true, required: true } }],
   },
   checkoutUrl: { type: String, trim: true },
   status: { type: String, required: true, enum: PAYMENT_STATUSES, default: "pending" },
