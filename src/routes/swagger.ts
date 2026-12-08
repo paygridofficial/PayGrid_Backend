@@ -57,6 +57,7 @@ const mergedDoc = {
     ...authDocs.paths,
     ...kycDocs.paths,
     ...transactionDocs.paths,
+    ...disputeDocs.paths,
   },
   tags: mergeUniqueTags(
     authDocs.tags,
