@@ -52,7 +52,7 @@ class PaymentLinkService {
       throw linkError("Total price must be between ₦2,000 and ₦10,000,000.", 400);
     }
 
-    const link: IPaymentLink = { businessId, item: input.item, total_price: total };
+    const link: IPaymentLink = { businessId, item: input.item, total_price: total, duration: input.duration };
 
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt++) {
       const reference = generateReference();
@@ -100,6 +100,7 @@ class PaymentLinkService {
       client_phone: customer.phone_number,
       reference,
       item: link.item,
+      duration: link.duration
     });
   }
 }

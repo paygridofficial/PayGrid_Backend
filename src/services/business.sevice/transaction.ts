@@ -134,6 +134,7 @@ export class TransactionService {
         currency: request.currency,
         reference,
         item: request.item,
+        duration: request.duration,
         status: "pending",
         transactionStatus: "awaiting_payment",
         gatewayStatus: "pending",

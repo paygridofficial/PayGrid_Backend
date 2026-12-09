@@ -5,10 +5,9 @@ import { getParamString } from "../../helper/params";
 import validate from "../../middlewares/validation";
 import { paymentLinkService } from "../../services/business.sevice/paymentLink";
 import { createLinkSchema, payLinkSchema, trackingSchema, verifyTransactionOtpSchema } from "../../schema/business.schema/transaction";
-import { IPaymentWebhookPayload, ITrackingId, IVerifyTracking, PAYMENT_STATUSES, PaymentStatus } from "../../interface/business.interface/transaction";
+import { IPaymentWebhookPayload, ITrackingId, IVerifyTracking } from "../../interface/business.interface/transaction";
 import { isValidKoraSignature } from "../../helper/kora";
 import { transactionService } from "../../services/business.sevice/transaction";
-import { transactionRepository } from "../../repositories/business.repo/transaction";
 import { buildPagination } from "../../helper/pagination";
 
 const PRODUCT_FOLDER = "paygrid/products";
@@ -38,6 +37,7 @@ export const createTransactionLinkHandler = async (req: Request, res: Response, 
           unit_price: fields.unit_price,
           pictures,
         },
+        duration: fields.duration
       });
 
       return res.status(201).json({

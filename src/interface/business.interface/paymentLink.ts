@@ -15,6 +15,7 @@ export interface IPaymentLink {
     pictures: IPaymentLinkPicture[];
   };
   total_price: number;
+  duration: number;
 }
 
 export type ICreatePaymentLink = Omit<IPaymentLink, "total_price"> & { total_price?: number };

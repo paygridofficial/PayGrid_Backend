@@ -12,6 +12,7 @@ export type PaymentSource = "verify" | "webhook";
 export interface ITransactionInitializationRequest {
   businessId: string;
   amount: number;
+  duration: number;
   currency: string;
   client_name: string;
   client_email: string;
@@ -79,6 +80,7 @@ export interface IPaymentVerificationResponse {
 export interface ITransactionInterface {
   businessId: Types.ObjectId | string;
   amount: number;
+  duration: number;
   currency: string;
   delivery_code?: string | null;
   client_name: string;

@@ -4,6 +4,7 @@ export const createLinkSchema = z.object({
   name: z.string().trim().min(2, "Product name must be at least 2 characters").max(120, "Product name is too long"),
   description: z.string().trim().max(1000, "Description is too long").default(""),
   quantity: z.coerce.number().int("Quantity must be a whole number").min(1, "Quantity must be at least 1").max(1000, "Quantity is too large"),
+  duration: z.coerce.number().int("Duration must be a whole number").min(1, "Duration must be at least 1").max(14, "Duration is too large"),
   unit_price: z.coerce.number().positive("Unit price must be greater than zero"),
 });
 
