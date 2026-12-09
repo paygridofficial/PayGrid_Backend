@@ -8,7 +8,7 @@ import {
   IGatewayVerifyResponse,
 } from "../interface/business.interface/transaction";
 import { IKycInitializeRequest, IKycInitializeResponse } from "../interface/business.interface/kyc";
-import { IRefundInitializeResponse, IRefundPayload } from "../interface/business.interface/payout";
+import { IPayoutInitializeResponse, IPayoutPayload, IRefundInitializeResponse, IRefundPayload } from "../interface/business.interface/payout";
 
 
 export const isValidKoraSignature = (data: unknown, signature: string | undefined): boolean => {
@@ -101,7 +101,7 @@ export const handleKyc = async (payload: IKycInitializeRequest): Promise<IKycIni
   if (!appSettings.kora.checkoutUrl || !appSettings.kora.secretKey) {
     logger.error("Payment gateway is not configured correctly.", {
       provider: "kora",
-      hasCheckoutUrl: Boolean(appSettings.kora.checkoutUrl),
+      hasKycUrl: Boolean(appSettings.kora.bvn),
       hasSecretKey: Boolean(appSettings.kora.secretKey),
     });
     throw new Error("Payment gateway is not configured correctly.");
@@ -133,7 +133,7 @@ export const handleRefund = async (payload: IRefundPayload): Promise<IRefundInit
   if (!appSettings.kora.checkoutUrl || !appSettings.kora.secretKey) {
     logger.error("Payment gateway is not configured correctly.", {
       provider: "kora",
-      hasCheckoutUrl: Boolean(appSettings.kora.checkoutUrl),
+      hasRefundUrl: Boolean(appSettings.kora.refundUrl),
       hasSecretKey: Boolean(appSettings.kora.secretKey),
     });
     throw new Error("Payment gateway is not configured correctly.");
@@ -142,6 +142,36 @@ export const handleRefund = async (payload: IRefundPayload): Promise<IRefundInit
   try {
     const { data } = await axios.post<IRefundInitializeResponse>(
       appSettings.kora.refundUrl,
+      payload,
+      { headers: authHeaders(), timeout: 15000 }
+    );
+
+    return data;
+  } catch (error: unknown) {
+    logger.error("Error handling refunds.", {
+      provider: "kora",
+      reference: payload.reference,
+      error: getErrorMessage(error),
+    });
+
+    throw new Error("Unable to initialize payment at the moment.", { cause: getErrorMessage(error) });
+  }
+};
+
+
+export const handlePayout = async (payload: IPayoutPayload): Promise<IPayoutInitializeResponse> => {
+  if (!appSettings.kora.payoutUrl || !appSettings.kora.secretKey) {
+    logger.error("Payment gateway is not configured correctly.", {
+      provider: "kora",
+      hasPayoutUrl: Boolean(appSettings.kora.payoutUrl),
+      hasSecretKey: Boolean(appSettings.kora.secretKey),
+    });
+    throw new Error("Payment gateway is not configured correctly.");
+  }
+
+  try {
+    const { data } = await axios.post<IPayoutInitializeResponse>(
+      appSettings.kora.payoutUrl,
       payload,
       { headers: authHeaders(), timeout: 15000 }
     );
