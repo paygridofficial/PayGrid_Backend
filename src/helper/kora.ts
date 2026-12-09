@@ -60,9 +60,11 @@ export const handlePayment = async (payload: IGatewayPayload): Promise<IGatewayI
       provider: "kora",
       reference: payload.reference,
       error: getErrorMessage(error),
+      status: axios.isAxiosError(error) ? error.response?.status : undefined,
+      details: axios.isAxiosError(error) ? error.response?.data : undefined,
     });
 
-    throw new Error("Unable to initialize payment at the moment.", { cause: getErrorMessage(error) });
+    throw new Error("Unable to initialize payment at the moment.", { cause: error });
   }
 };
 

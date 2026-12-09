@@ -198,8 +198,8 @@ export class TransactionService {
 
     if (existing.status !== "successful") {
       const result = await paymentService.verify(reference);
-
-      if (result.status === "successful" && result.amount !== undefined && result.amount !== existing.amount) {
+      const totalCharged = existing.amount + appSettings.kora.service_charge
+      if (result.status === "successful" && result.amount !== undefined && result.amount !== totalCharged) {
         logger.error("Paid amount does not match the transaction.", {
           reference,
           expected: existing.amount,
