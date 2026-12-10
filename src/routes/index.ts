@@ -5,6 +5,7 @@ import registrationRoutes from "./auth.route/auth";
 import kycRoutes from "./business.route/kyc";
 import transactionRoutes from "./business.route/transaction";
 import disputeRoutes from "./client.route/dispute";
+import payoutRoutes from "./business.route/payout";
 
 const routes = (): Router => {
   const router = Router();
@@ -20,6 +21,7 @@ const routes = (): Router => {
   router.use("/api/v1", kycRoutes());
   router.use("/api/v1", transactionRoutes());
   router.use("/api/v1", disputeRoutes());
+  router.use("/api/v1", payoutRoutes());
   router.use("/api-docs", swaggerUi.serve, swaggerUi.setup(swaggerDocument));
 
   router.all("/*splat", (req: Request, res: Response) => {

@@ -6,8 +6,10 @@ import validate from "../../middlewares/validation";
 import { paymentLinkService } from "../../services/business.sevice/paymentLink";
 import { createLinkSchema, payLinkSchema, trackingSchema, verifyTransactionOtpSchema } from "../../schema/business.schema/transaction";
 import { IPaymentWebhookPayload, ITrackingId, IVerifyTracking } from "../../interface/business.interface/transaction";
+import { IPayoutWebhookPayload } from "../../interface/business.interface/payout";
 import { isValidKoraSignature } from "../../helper/kora";
 import { transactionService } from "../../services/business.sevice/transaction";
+import { payoutService } from "../../services/business.sevice/payout";
 import { buildPagination } from "../../helper/pagination";
 
 const PRODUCT_FOLDER = "paygrid/products";
@@ -142,11 +144,13 @@ export const getOneHandler = async (req: Request, res: Response, next: NextFunct
   }
 };
 
-const HANDLED_EVENTS = new Set(["charge.success", "charge.failed"]);
+const PAYMENT_EVENTS = new Set(["charge.success", "charge.failed"]);
+const PAYOUT_EVENTS = new Set(["transfer.success", "transfer.failed"]);
 
 const NON_RETRYABLE_MESSAGES = new Set([
   "Transaction record not found.",
   "Payment amount does not match the transaction.",
+  "Payout record not found.",
 ]);
 
 export const webhookHandler = async (req: Request, res: Response, next: NextFunction) => {
@@ -161,12 +165,18 @@ export const webhookHandler = async (req: Request, res: Response, next: NextFunc
       return res.status(401).json({ status: false, message: "Invalid signature" });
     }
 
-    if (!HANDLED_EVENTS.has(requestBody.event)) {
+    const isPayoutEvent = PAYOUT_EVENTS.has(requestBody.event);
+
+    if (!isPayoutEvent && !PAYMENT_EVENTS.has(requestBody.event)) {
       return res.status(200).json({ status: true, message: "Event ignored", correlationId: req.correlationId });
     }
 
     try {
-      await transactionService.processWebhook(requestBody);
+      if (isPayoutEvent) {
+        await payoutService.processWebhook(requestBody as unknown as IPayoutWebhookPayload);
+      } else {
+        await transactionService.processWebhook(requestBody);
+      }
     } catch (error) {
       if (error instanceof Error && NON_RETRYABLE_MESSAGES.has(error.message)) {
         logger.warn("Webhook acknowledged without processing.", {
@@ -203,8 +213,6 @@ export const trackingHandler = async (req: Request, res: Response, next: NextFun
     next(error);
   }
 };
-
-
 
 
 export const verifyTrackingHandler = async (req: Request, res: Response, next: NextFunction) => {

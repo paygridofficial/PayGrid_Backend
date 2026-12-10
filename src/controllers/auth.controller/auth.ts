@@ -6,7 +6,7 @@ import { validate } from "../../middlewares/validation";
 import { registerBusiness, forgetPassword, verifyEmail, resetPassword, login, getOne, getAll, updatePassword, updateProfilePicture, resendOtp } from "../../services/auth.service/auth";
 import { getParamString } from "../../helper/params";
 import { clearAuthCookies, setAuthCookies } from "../../utils/cookies";
-import { generateAccessToken, generateRefreshToken, verifyToken } from "../../utils/token";
+import { generateAccessToken, verifyToken } from "../../utils/token";
 import { uploadImageToCloudinary } from "../../utils/cloudinary";
 
 

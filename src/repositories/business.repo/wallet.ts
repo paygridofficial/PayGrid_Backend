@@ -31,6 +31,26 @@ class WalletRepository {
       )
       .exec();
   }
+
+  async debitBalance(businessId: string, amount: number, session?: ClientSession) {
+    return walletModel
+      .findOneAndUpdate(
+        { businessId, kycStatus: true, walletStatus: "active", balance: { $gte: amount } },
+        { $inc: { balance: -amount } },
+        { new: true, session }
+      )
+      .exec();
+  }
+
+  async creditBalance(businessId: string, amount: number, session?: ClientSession) {
+    return walletModel
+      .findOneAndUpdate(
+        { businessId },
+        { $inc: { balance: amount } },
+        { new: true, session }
+      )
+      .exec();
+  }
 }
 
 export const walletRepository = new WalletRepository();

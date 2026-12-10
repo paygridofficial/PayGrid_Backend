@@ -130,7 +130,7 @@ export const handleKyc = async (payload: IKycInitializeRequest): Promise<IKycIni
 
 
 export const handleRefund = async (payload: IRefundPayload): Promise<IRefundInitializeResponse> => {
-  if (!appSettings.kora.checkoutUrl || !appSettings.kora.secretKey) {
+  if (!appSettings.kora.refundUrl || !appSettings.kora.secretKey) {
     logger.error("Payment gateway is not configured correctly.", {
       provider: "kora",
       hasRefundUrl: Boolean(appSettings.kora.refundUrl),
@@ -154,7 +154,7 @@ export const handleRefund = async (payload: IRefundPayload): Promise<IRefundInit
       error: getErrorMessage(error),
     });
 
-    throw new Error("Unable to initialize payment at the moment.", { cause: getErrorMessage(error) });
+    throw new Error("Unable to initialize refund at the moment.", { cause: getErrorMessage(error) });
   }
 };
 

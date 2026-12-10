@@ -1,7 +1,6 @@
 import { QueryFilter } from "mongoose";
 import {
   DISPUTABLE_ORDER_STATUSES,
-  DISPUTE_REASONS,
   DisputeOutcome,
   DisputeReason,
   DisputeStatus,
@@ -19,6 +18,8 @@ import { runInTransaction } from "../../utils/dbTransaction";
 import { formatPhone } from "../../helper/titleCase";
 import logger from "../../utils/logger";
 import { DisputeSortField } from "../../schema/client.schema/dispute";
+import { handleRefund } from "../../helper/kora";
+import { generateReference } from "../../helper/generators";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -27,9 +28,8 @@ const hoursFromEnv = (name: string, fallback: number): number => {
   return Number.isFinite(value) && value > 0 ? value : fallback;
 };
 
-// Placeholders until the team answers open question 2. Change them with environment variables.
-const DISPUTE_WINDOW_HOURS = hoursFromEnv("DISPUTE_WINDOW_HOURS", 7 * 24); // how long after payment a buyer can dispute
-const VENDOR_RESPONSE_HOURS = hoursFromEnv("DISPUTE_RESPONSE_HOURS", 48); // how long the vendor has to reply
+const DISPUTE_WINDOW_HOURS = hoursFromEnv("DISPUTE_WINDOW_HOURS", 7 * 24);
+const VENDOR_RESPONSE_HOURS = hoursFromEnv("DISPUTE_RESPONSE_HOURS", 48);
 
 const REASON_LABELS: Record<DisputeReason, string> = {
   not_received: "Item not received",
@@ -43,7 +43,6 @@ const disputeError = (message: string, statusCode: number, code?: string) =>
 
 const ALREADY_DISPUTED = "ALREADY_DISPUTED";
 
-// An email problem must never undo a dispute that was already saved
 const sendSafely = async (label: string, reference: string, send: () => Promise<unknown>): Promise<void> => {
   try {
     await send();
@@ -57,7 +56,6 @@ const sendSafely = async (label: string, reference: string, send: () => Promise<
 
 const urls = (items: IDisputeEvidence[] | undefined): string[] => (items ?? []).map((item) => item.url);
 
-// What the buyer's public endpoint may show: no phone, no business or internal details
 const toBuyerView = (dispute: IDisputeRecord) => ({
   id: dispute._id.toString(),
   reference: dispute.reference,
@@ -73,17 +71,17 @@ const toBuyerView = (dispute: IDisputeRecord) => ({
 const toView = (dispute: IDisputeRecord, includeAdminFields = false) => ({
   id: dispute._id.toString(),
   reference: dispute.reference,
-  order: dispute.transactionId, 
+  order: dispute.transactionId,
   status: dispute.status,
   reason: dispute.reason,
   description: dispute.description,
   evidence: urls(dispute.evidence),
   vendorResponse: dispute.vendorResponse
     ? {
-        message: dispute.vendorResponse.message,
-        evidence: urls(dispute.vendorResponse.evidence),
-        respondedAt: dispute.vendorResponse.respondedAt,
-      }
+      message: dispute.vendorResponse.message,
+      evidence: urls(dispute.vendorResponse.evidence),
+      respondedAt: dispute.vendorResponse.respondedAt,
+    }
     : null,
   respondBy: dispute.respondBy,
   resolution: dispute.resolution ?? null,
@@ -218,6 +216,30 @@ export class DisputeService {
       }
       refundAmount = Number(split.toFixed(2));
       nextOrderStatus = "released";
+    }
+
+    if (input.outcome !== "release") {
+      try {
+        const response = await handleRefund({
+          amount: refundAmount,
+          payment_reference: transaction.reference,
+          reference: await generateReference(),
+          reason: input.reason,
+          // webhook_url
+        });
+
+        if (response.status === false) {
+          throw new Error(response.message || "Refund was rejected by the gateway.");
+        }
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error);
+        logger.error("Refund request to gateway failed.", {
+          disputeId: id,
+          reference: transaction.reference,
+          error: message,
+        });
+        throw disputeError("Unable to process the refund at the moment. The dispute has not been resolved.", 502);
+      }
     }
 
     const resolvedAt = new Date();

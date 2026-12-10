@@ -1,0 +1,306 @@
+openapi: 3.0.0
+info:
+  title: PayGrid Payouts API
+  version: 1.0.0
+  description: |
+    Vendor payouts. A business withdraws money from its wallet balance to the bank account saved during KYC.
+
+    **How it works**
+    - KYC must be verified (`kycStatus` true) and the wallet must be active.
+    - The full requested `amount` is deducted from the wallet `balance`, not `pendingBalance`.
+    - The platform charge (`fee`) is removed and only `netAmount` is sent to Kora.
+    - A new payout starts as `pending`. Kora confirms the final result by webhook (`transfer.success` or `transfer.failed`).
+    - If the payout fails, the full `amount` is returned to the wallet balance automatically.
+servers:
+  - url: http://localhost:3000/api
+    description: Local
+tags:
+  - name: Payouts
+    description: Vendor withdrawals to the bank account on file
+paths:
+  /payouts:
+    post:
+      tags: [Payouts]
+      summary: Request a payout
+      description: |
+        Deducts `amount` from the wallet balance and sends `amount - fee` to the business bank account saved in KYC.
+        The response status is normally `pending`. Check `GET /payouts/{id}` for the final result.
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayoutRequest"
+            example:
+              amount: 10000
+      responses:
+        "201":
+          description: Payout has been initialized
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Payout has been initialized successfully.
+                  data:
+                    $ref: "#/components/schemas/PayoutRecord"
+        "400":
+          description: Validation error, or insufficient wallet balance
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                insufficientBalance:
+                  summary: Not enough balance
+                  value:
+                    status: false
+                    message: Insufficient wallet balance.
+                invalidAmount:
+                  summary: Invalid amount
+                  value:
+                    status: false
+                    message: Amount must be greater than zero
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "403":
+          description: KYC not verified, KYC details missing, or wallet not active
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              examples:
+                kyc:
+                  value:
+                    status: false
+                    message: Complete your KYC before requesting a payout.
+                wallet:
+                  value:
+                    status: false
+                    message: Your wallet is not active.
+        "404":
+          description: Wallet or business not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "502":
+          description: Kora rejected the request or could not be reached. The wallet balance is unchanged.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: false
+                message: Unable to process payout at the moment. Your balance has not been changed.
+    get:
+      tags: [Payouts]
+      summary: Get all payouts
+      description: Returns the payouts of the logged in business, newest first. Filter by status and paginate with query params.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: status
+          required: false
+          description: Filter by payout status. If left out, all payouts are returned.
+          schema:
+            type: string
+            enum: [pending, failed, successful]
+        - in: query
+          name: page
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            default: 1
+        - in: query
+          name: limit
+          required: false
+          schema:
+            type: integer
+            minimum: 1
+            maximum: 100
+            default: 20
+      responses:
+        "200":
+          description: Payouts fetched
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: boolean
+                    example: true
+                  data:
+                    type: array
+                    items:
+                      $ref: "#/components/schemas/PayoutRecord"
+                  meta:
+                    $ref: "#/components/schemas/PaginationMeta"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+  /payouts/{id}:
+    get:
+      tags: [Payouts]
+      summary: Get one payout
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: path
+          name: id
+          required: true
+          description: Payout id
+          schema:
+            type: string
+            example: 66f1c2a9b4d3e8a1c0a1b2c3
+      responses:
+        "200":
+          description: Payout fetched
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: boolean
+                    example: true
+                  data:
+                    $ref: "#/components/schemas/PayoutRecord"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Payout not found
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: false
+                message: Payout not found.
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    PayoutRequest:
+      type: object
+      required: [amount]
+      properties:
+        amount:
+          type: number
+          minimum: 0.01
+          description: Amount to withdraw from the wallet balance, in naira. Maximum 2 decimal places. The platform charge is taken from this amount.
+          example: 10000
+    PayoutRecord:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 66f1c2a9b4d3e8a1c0a1b2c3
+        businessId:
+          type: string
+          example: 66f1b7e0b4d3e8a1c0a1a111
+        reference:
+          type: string
+          example: PGO-9F3A1C7B2D40
+        amount:
+          type: number
+          description: Total deducted from the wallet balance
+          example: 10000
+        fee:
+          type: number
+          description: Platform charge kept by PayGrid
+          example: 2500
+        netAmount:
+          type: number
+          description: Amount sent to the bank account (amount minus fee)
+          example: 7500
+        currency:
+          type: string
+          example: NGN
+        status:
+          type: string
+          enum: [pending, failed, successful]
+          example: pending
+        gatewayStatus:
+          type: string
+          example: pending
+        failureReason:
+          type: string
+          description: Only present when the payout failed
+          example: Payout failed at the gateway.
+        narration:
+          type: string
+          example: PayGrid payout PGO-9F3A1C7B2D40
+        bank:
+          type: object
+          properties:
+            bank_name:
+              type: string
+              example: Access Bank
+            bank_code:
+              type: string
+              example: "044"
+            account_name:
+              type: string
+              example: Christopher Ichioguchi
+            account_number:
+              type: string
+              example: "0123456789"
+        paidAt:
+          type: string
+          format: date-time
+          description: Only present when the payout is successful
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        total:
+          type: integer
+          example: 42
+        totalPages:
+          type: integer
+          example: 3
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Something went wrong.
