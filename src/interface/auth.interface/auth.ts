@@ -13,7 +13,6 @@ export interface IBusinessRegistrationInterface {
   };
   password: string;
   isVerified?: boolean;
-  isActivated?: boolean;
   createdAt?: Date;
   updatedAt?: Date;
 }

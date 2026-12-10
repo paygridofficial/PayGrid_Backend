@@ -1,5 +1,6 @@
 import { Schema, model } from "mongoose";
 import { IBusinessRegistrationInterface } from "../../interface/auth.interface/auth";
+import { walletRepository } from "../../repositories/business.repo/wallet";
 
 
 const businessSchema = new Schema<IBusinessRegistrationInterface>({
@@ -49,11 +50,6 @@ const businessSchema = new Schema<IBusinessRegistrationInterface>({
     default: false,
     index: true
   },
-  isActivated: {
-    type: Boolean,
-    default: false,
-    index: true
-  },
 }, {
   timestamps: true,
   versionKey: false
@@ -63,8 +59,13 @@ businessSchema.index({
   createdAt: 1,
 });
 
-businessSchema.pre("validate", function () {
-  if (this.isVerified && !this.isActivated) {
+businessSchema.pre("validate", async function () {
+  if (this.isNew) return;
+
+  const wallet = await walletRepository.findByBusinessId(this._id.toString());
+  if (!wallet) throw new Error("Wallet not found for this account.");
+
+  if (wallet.kycStatus && !this.isVerified) {
     this.invalidate(
       "isVerified",
       "A business account cannot complete kyc until email is verified."

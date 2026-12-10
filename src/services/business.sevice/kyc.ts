@@ -23,7 +23,7 @@ export const uploadKyc = async (request: IIdentityInterface) => {
   const result = await handleKyc(kyc);
   const verified = result.status === true;
   if (!verified) throw new Error(result.message || `The ${request.kyc.type} could not be verified.`);
-  
+
   // const kycNames = [result.data.first_name, result.data.last_name];
   // if (!namesMatch([firstname, lastname], kycNames)) throw new Error(`The names provided do not match the ${request.kyc.type} details.`);
   // if (!namesMatch(kycNames, [request.bank.account_name])) throw new Error(`The bank account name does not match the ${request.kyc.type} details.`);
@@ -37,12 +37,7 @@ export const uploadKyc = async (request: IIdentityInterface) => {
   };
 
   await kycRepository.create(payload);
-
-  await Promise.all([
-    businessRepository.update(request.businessId, { isActivated: verified }),
-    walletRepository.update(request.businessId, { kycStatus: verified })
-  ]);
-  
+  await walletRepository.updateByBusinessId(request.businessId, { kycStatus: verified })
   logger.info("Kyc uploaded successfully");
   return "Kyc uploaded successfully";
 };

@@ -46,7 +46,9 @@ export const registerBusiness = async (request: IBusinessRegistrationInterface) 
     : await businessRepository.create(payload);
 
   if (!business) throw new Error("Account does not exist.");
-  await createWallet(business._id);
+
+  const existingWallet = await walletRepository.findByBusinessId(business._id!.toString());
+  if (!existingWallet) await createWallet(business._id);
   const cacheKey = `${appSettings.cashedKey}${normalizedEmail}`;
   const otp = await generateOtp();
   await setCachedData(cacheKey, otp, 600);
@@ -168,7 +170,6 @@ export const login = async (request: ILoginInterface) => {
       phone_number: business.phone_number,
       address: business.address,
       isVerified: business.isVerified,
-      isActivated: business.isActivated,
       role: business.role,
     },
     wallet

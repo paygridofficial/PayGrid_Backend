@@ -22,6 +22,10 @@ class WalletRepository {
     return walletModel.findByIdAndUpdate(id, { $set: data }, { new: true });
   }
 
+  async updateByBusinessId(businessId: Types.ObjectId | string, data: Partial<IWalletInterface>) {
+    return walletModel.findOneAndUpdate({ businessId }, { $set: data }, { new: true });
+  }
+
   async creditPending(businessId: string, amount: number, session?: ClientSession) {
     return walletModel
       .findOneAndUpdate(
