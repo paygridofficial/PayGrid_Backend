@@ -1,5 +1,5 @@
 import bcrypt from "bcryptjs";
-import appSettings from "../../config/environment";
+import appSettings from "../config/environment";
 
 export const hashPassword = async (password: string): Promise<string> => {
   return bcrypt.hash(password, Number(appSettings.auth.bcryptSaltRounds));

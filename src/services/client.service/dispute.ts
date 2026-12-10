@@ -15,11 +15,11 @@ import { transactionRepository } from "../../repositories/business.repo/transact
 import { businessRepository } from "../../repositories/auth.repo/auth";
 import { brevoEmailService } from "../../utils/brevo";
 import { runInTransaction } from "../../utils/dbTransaction";
-import { formatPhone } from "../business.sevice/titleCase";
+import { formatPhone } from "../../helper/titleCase";
 import logger from "../../utils/logger";
 import { DisputeSortField } from "../../schema/client.schema/dispute";
-import { handleRefund } from "../business.sevice/kora";
-import { generateReference } from "../business.sevice/generators";
+import { handleRefund } from "../../helper/kora";
+import { generateReference } from "../../helper/generators";
 import { walletRepository } from "../../repositories/business.repo/wallet";
 
 const HOUR_MS = 60 * 60 * 1000;

@@ -1,5 +1,5 @@
 import { type Request, type Response, type NextFunction } from "express";
-import { getParamString } from "../../services/business.sevice/params";
+import { getParamString } from "../../helper/params";
 import { validate } from "../../middlewares/validation";
 import logger from "../../utils/logger";
 import { uploadKyc } from "../../services/business.sevice/kyc";

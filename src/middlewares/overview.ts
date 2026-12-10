@@ -1,7 +1,7 @@
 import { type Request, type Response, type NextFunction } from "express";
 import logger from "../utils/logger";
 import { getCachedOverview } from "../services/business.sevice/overview";
-import { getParamString } from "../services/business.sevice/params";
+import { getParamString } from "../helper/params";
 
 export const loadOverview = async (req: Request, res: Response, next: NextFunction) => {
   try {
