@@ -39,7 +39,7 @@ export const createTransactionLinkHandler = async (req: Request, res: Response, 
           unit_price: fields.unit_price,
           pictures,
         },
-        duration: fields.duration
+        duration: Number(fields.duration)
       });
 
       return res.status(201).json({

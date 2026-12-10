@@ -116,7 +116,7 @@ export const handleKyc = async (payload: IKycInitializeRequest): Promise<IKycIni
       },
       { headers: authHeaders(), timeout: 15000 }
     );
-    console.log("res:", data)
+    
     return data;
   } catch (error: unknown) {
     logger.error("Error handling kyc.", {
