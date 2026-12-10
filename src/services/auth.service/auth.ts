@@ -1,9 +1,9 @@
 import appSettings from "../../config/environment";
-import { generateOtp } from "../../helper/generators";
+import { generateOtp } from "../business.sevice/generators";
 import { IBusinessRegistrationInterface, IForgetPasswordInterface, IGetAccountInterface, ILoginInterface, IResetPasswordInterface, IUpdatePasswordInterface, IUpdateProfilePictureInterface, IVerifyOtpInterface } from "../../interface/auth.interface/auth";
 import { deleteCachedData, getCachedData, setCachedData } from "../../config/redis";
 import { brevoEmailService } from "../../utils/brevo";
-import { comparePassword, hashPassword } from "../../helper/password";
+import { comparePassword, hashPassword } from "../business.sevice/password";
 import logger from "../../utils/logger";
 import { email } from "zod";
 import { generateAccessToken, generateRefreshToken } from "../../utils/token";
@@ -12,7 +12,7 @@ import { businessRepository } from "../../repositories/auth.repo/auth";
 import { createWallet } from "../business.sevice/wallet";
 import { walletRepository } from "../../repositories/business.repo/wallet";
 import { deleteImageFromCloudinary } from "../../utils/cloudinary";
-import { formatPhone } from "../../helper/titleCase";
+import { formatPhone } from "../business.sevice/titleCase";
 
 
 export const registerBusiness = async (request: IBusinessRegistrationInterface) => {

@@ -1,7 +1,7 @@
 import { SendSmtpEmail, TransactionalEmailsApi, TransactionalEmailsApiApiKeys, } from "@getbrevo/brevo";
 import appSettings from "../config/environment";
 import logger from "../utils/logger";
-import { BRAND_NAME, buildEmailLayout, emailDetails, emailNotice, emailOtpCode, emailParagraph, escapeEmailHtml, SUPPORT_EMAIL, } from "../helper/email-templates";
+import { BRAND_NAME, buildEmailLayout, emailDetails, emailNotice, emailOtpCode, emailParagraph, escapeEmailHtml, SUPPORT_EMAIL, } from "../services/business.sevice/email-templates";
 
 export interface EmailRecipient {
   email: string;

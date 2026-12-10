@@ -1,5 +1,5 @@
 import appSettings from "../../config/environment";
-import { handlePayment, verifyPayment } from "../../helper/kora";
+import { handlePayment, verifyPayment } from "./kora";
 import {
   IGatewayPayload,
   IPaymentCheckout,

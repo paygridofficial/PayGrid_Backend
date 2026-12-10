@@ -11,7 +11,7 @@ import { payoutRepository } from "../../repositories/business.repo/payout";
 import { walletRepository } from "../../repositories/business.repo/wallet";
 import { kycRepository } from "../../repositories/business.repo/kyc";
 import { businessRepository } from "../../repositories/auth.repo/auth";
-import { handlePayout } from "../../helper/kora";
+import { handlePayout } from "./kora";
 import { runInTransaction } from "../../utils/dbTransaction";
 import appSettings from "../../config/environment";
 import logger from "../../utils/logger";

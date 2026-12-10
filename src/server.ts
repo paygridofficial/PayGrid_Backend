@@ -4,6 +4,7 @@ import logger from "./utils/logger";
 import databaseConnection from "./config/database";
 import appSettings from "./config/environment";
 import main from "./utils/redis";
+import { startOverviewRefresh } from "./services/business.sevice/overview";
 
 const PORT = appSettings.app.port;
 
@@ -14,6 +15,7 @@ const startServer = async () => {
 
     app.listen(PORT, () => {
       logger.info(`Server running on port ${PORT}`);
+      startOverviewRefresh();
     });
   } catch (error) {
     logger.error("Failed to start server", error);

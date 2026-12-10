@@ -4,7 +4,7 @@ import { forgetPasswordSchema, loginSchema, profilePictureSchema, registerSchema
 import logger from "../../utils/logger";
 import { validate } from "../../middlewares/validation";
 import { registerBusiness, forgetPassword, verifyEmail, resetPassword, login, getOne, getAll, updatePassword, updateProfilePicture, resendOtp } from "../../services/auth.service/auth";
-import { getParamString } from "../../helper/params";
+import { getParamString } from "../../services/business.sevice/params";
 import { clearAuthCookies, setAuthCookies } from "../../utils/cookies";
 import { generateAccessToken, verifyToken } from "../../utils/token";
 import { uploadImageToCloudinary } from "../../utils/cloudinary";

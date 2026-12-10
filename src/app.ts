@@ -1,4 +1,4 @@
-import express, { type Application, type Request, type Response, type NextFunction, } from "express";
+import express, { type Application } from "express";
 import cors from "cors";
 import cookieParser from "cookie-parser";
 import helmet from "helmet";

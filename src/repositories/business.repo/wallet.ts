@@ -51,6 +51,16 @@ class WalletRepository {
       )
       .exec();
   }
+
+  async settleEscrow(businessId: string, escrowAmount: number, vendorShare: number, session?: ClientSession) {
+    return walletModel
+      .findOneAndUpdate(
+        { businessId, pendingBalance: { $gte: escrowAmount } },
+        { $inc: { pendingBalance: -escrowAmount, balance: vendorShare } },
+        { new: true, session }
+      )
+      .exec();
+  }
 }
 
 export const walletRepository = new WalletRepository();

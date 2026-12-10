@@ -1,6 +1,6 @@
-import { handleKyc } from "../../helper/kora";
-import { namesMatch } from "../../helper/nameMatch";
-import { toTitleCase } from "../../helper/titleCase";
+import { handleKyc } from "./kora";
+import { namesMatch } from "./nameMatch";
+import { toTitleCase } from "./titleCase";
 import { IIdentityInterface } from "../../interface/business.interface/kyc";
 import { businessRepository } from "../../repositories/auth.repo/auth";
 import { kycRepository } from "../../repositories/business.repo/kyc";

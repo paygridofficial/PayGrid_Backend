@@ -1,10 +1,10 @@
 import { type Request, type Response, type NextFunction } from "express";
 import logger from "../../utils/logger";
-import { getParamString } from "../../helper/params";
+import { getParamString } from "../../services/business.sevice/params";
 import validate from "../../middlewares/validation";
 import { payoutSchema } from "../../schema/business.schema/payout";
 import { payoutService } from "../../services/business.sevice/payout";
-import { buildPagination } from "../../helper/pagination";
+import { buildPagination } from "../../services/business.sevice/pagination";
 
 export const payoutHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {

@@ -28,6 +28,7 @@ const kycDocs = YAML.load(resolveSwaggerPath("kyc.yaml")) ?? {};
 const transactionDocs = YAML.load(resolveSwaggerPath("transaction.yaml")) ?? {};
 const disputeDocs = YAML.load(resolveSwaggerPath("dispute.yaml")) ?? {};
 const payoutDocs = YAML.load(resolveSwaggerPath("payout.yaml")) ?? {};
+const overviewDocs = YAML.load(resolveSwaggerPath("overview.yaml")) ?? {};
 
 const mergeUniqueTags = (...tagGroups: Array<Tag[] | undefined>): Tag[] => {
   const tagMap = new Map<string, Tag>();
@@ -60,6 +61,7 @@ const mergedDoc = {
     ...transactionDocs.paths,
     ...disputeDocs.paths,
     ...payoutDocs.paths,
+    ...overviewDocs.paths,
   },
   tags: mergeUniqueTags(
     authDocs.tags,
@@ -67,6 +69,7 @@ const mergedDoc = {
     transactionDocs.tags,
     disputeDocs.tags,
     payoutDocs.tags,
+    overviewDocs.tags,
   ),
   components: {
     schemas: {
@@ -75,6 +78,7 @@ const mergedDoc = {
       ...transactionDocs.components?.schemas,
       ...disputeDocs.components?.schemas,
       ...payoutDocs.components?.schemas,
+      ...overviewDocs.components?.schemas,
     },
     responses: {
       ...authDocs.components?.responses,
@@ -82,6 +86,7 @@ const mergedDoc = {
       ...transactionDocs.components?.responses,
       ...disputeDocs.components?.responses,
       ...payoutDocs.components?.responses,
+      ...overviewDocs.components?.responses,
     },
     securitySchemes: {
       ...authDocs.components?.securitySchemes,
@@ -89,6 +94,7 @@ const mergedDoc = {
       ...transactionDocs.components?.securitySchemes,
       ...disputeDocs.components?.securitySchemes,
       ...payoutDocs.components?.securitySchemes,
+      ...overviewDocs.components?.securitySchemes,
     },
     parameters: {
       ...authDocs.components?.parameters,
@@ -96,6 +102,7 @@ const mergedDoc = {
       ...transactionDocs.components?.parameters,
       ...disputeDocs.components?.parameters,
       ...payoutDocs.components?.parameters,
+      ...overviewDocs.components?.parameters,
     },
   },
 };

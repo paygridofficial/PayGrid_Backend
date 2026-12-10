@@ -1,10 +1,10 @@
 import { type Request, type Response, type NextFunction } from "express";
 import logger from "../../utils/logger";
-import { getParamString } from "../../helper/params";
+import { getParamString } from "../../services/business.sevice/params";
 import validate from "../../middlewares/validation";
 import { disputeService } from "../../services/client.service/dispute";
 import { createDisputeSchema, listDisputesQuerySchema, replyDisputeSchema, resolveDisputeSchema } from "../../schema/client.schema/dispute";
-import { buildPagination } from "../../helper/pagination";
+import { buildPagination } from "../../services/business.sevice/pagination";
 import { deleteImageFromCloudinary, UploadedImage, uploadImagesToCloudinary } from "../../utils/cloudinary";
 
 const BUYER_FOLDER = "paygrid/disputes/buyer";

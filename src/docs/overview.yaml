@@ -1,0 +1,181 @@
+openapi: 3.0.3
+info:
+  title: PayGrid Overview API
+  version: 1.0.0
+  description: |
+    Dashboard summary for the logged in business. One request returns the wallet, the latest disputes and the latest transactions.
+    The lists show the 20 newest records. Use `total` for the full count, and the normal list endpoints (`/transactions`, `/disputes`) for more.
+servers:
+  - url: http://localhost:3000/api
+    description: Local
+tags:
+  - name: Overview
+    description: Dashboard summary for a business
+paths:
+  /overview:
+    get:
+      tags: [Overview]
+      summary: Get the business overview
+      description: Returns the wallet, the latest 20 disputes and the latest 20 transactions of the logged in business, with the total count of each.
+      security:
+        - bearerAuth: []
+      responses:
+        "200":
+          description: Overview fetched
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: boolean
+                    example: true
+                  overview:
+                    $ref: "#/components/schemas/Overview"
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+  schemas:
+    Overview:
+      type: object
+      properties:
+        wallet:
+          allOf:
+            - $ref: "#/components/schemas/Wallet"
+          nullable: true
+          description: Null if the business has no wallet yet
+        dispute:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/OverviewDispute"
+            total:
+              type: integer
+              description: Total number of disputes for this business
+              example: 4
+        transaction:
+          type: object
+          properties:
+            items:
+              type: array
+              items:
+                $ref: "#/components/schemas/OverviewTransaction"
+            total:
+              type: integer
+              description: Total number of transactions for this business
+              example: 37
+    Wallet:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 66f1c2a9b4d3e8a1c0a1b2c3
+        businessId:
+          type: string
+          example: 66f1b7e0b4d3e8a1c0a1a111
+        balance:
+          type: number
+          description: Money the business can withdraw
+          example: 7000
+        pendingBalance:
+          type: number
+          description: Money held in escrow until delivery is confirmed
+          example: 15000
+        kycStatus:
+          type: boolean
+          example: true
+        currency:
+          type: string
+          example: NGN
+        walletStatus:
+          type: string
+          enum: [active, frozen, closed]
+          example: active
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+    OverviewTransaction:
+      type: object
+      description: Same record returned by GET /transactions
+      properties:
+        _id:
+          type: string
+          example: 66f1c2a9b4d3e8a1c0a1b2c4
+        reference:
+          type: string
+          example: PG-8K2M4QX7TH
+        client_name:
+          type: string
+          example: Ada Obi
+        client_email:
+          type: string
+          example: ada@example.com
+        amount:
+          type: number
+          example: 10000
+        currency:
+          type: string
+          example: NGN
+        status:
+          type: string
+          description: Payment status
+          enum: [pending, successful, failed]
+          example: successful
+        transactionStatus:
+          type: string
+          description: Order status
+          enum: [awaiting_payment, paid, shipped, delivered, released, disputed, refunded]
+          example: paid
+        refundedAmount:
+          type: number
+          example: 0
+        createdAt:
+          type: string
+          format: date-time
+    OverviewDispute:
+      type: object
+      description: Same record returned by GET /disputes
+      properties:
+        _id:
+          type: string
+          example: 66f1c2a9b4d3e8a1c0a1b2c5
+        reference:
+          type: string
+          example: PG-8K2M4QX7TH
+        reason:
+          type: string
+          enum: [not_received, wrong_item, damaged, not_as_described]
+          example: not_received
+        status:
+          type: string
+          enum: [awaiting_vendor, under_review, resolved]
+          example: awaiting_vendor
+        respondBy:
+          type: string
+          format: date-time
+        createdAt:
+          type: string
+          format: date-time
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Something went wrong.

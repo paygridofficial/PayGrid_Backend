@@ -1,14 +1,14 @@
 import axios from "axios";
 import { createHmac, timingSafeEqual } from "node:crypto";
-import appSettings from "../config/environment";
-import logger from "../utils/logger";
+import appSettings from "../../config/environment";
+import logger from "../../utils/logger";
 import {
   IGatewayInitializeResponse,
   IGatewayPayload,
   IGatewayVerifyResponse,
-} from "../interface/business.interface/transaction";
-import { IKycInitializeRequest, IKycInitializeResponse } from "../interface/business.interface/kyc";
-import { IPayoutInitializeResponse, IPayoutPayload, IRefundInitializeResponse, IRefundPayload } from "../interface/business.interface/payout";
+} from "../../interface/business.interface/transaction";
+import { IKycInitializeRequest, IKycInitializeResponse } from "../../interface/business.interface/kyc";
+import { IPayoutInitializeResponse, IPayoutPayload, IRefundInitializeResponse, IRefundPayload } from "../../interface/business.interface/payout";
 
 
 export const isValidKoraSignature = (data: unknown, signature: string | undefined): boolean => {
