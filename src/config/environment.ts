@@ -29,9 +29,9 @@ const appSettings = {
   },
   api: {
     baseUrl: normalizeEnvValue(process.env.API_BASE_URL)
-      || normalizeEnvValue(process.env.APP_BASE_URL)
+      || normalizeEnvValue(process.env.API_BASE_URL)
       || "http://localhost:3000",
-    redirectUrl: normalizeEnvValue(process.env.API_BASE_URL)
+    redirectUrl: normalizeEnvValue(process.env.APP_BASE_URL)
       || normalizeEnvValue(process.env.APP_BASE_URL)
       || "http://localhost:3000"
   },
