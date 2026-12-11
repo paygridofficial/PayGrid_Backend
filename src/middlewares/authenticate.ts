@@ -3,6 +3,7 @@ import type { NextFunction, Request, Response } from "express";
 import appSettings from "../config/environment";
 import { verifyToken } from "../utils/token";
 import businessModel from "../models/auth.model/auth";
+import adminModel from "../models/auth.model/admin";
 
 const httpError = (message: string, statusCode: number) => {
   const error = new Error(message) as Error & { statusCode: number };
@@ -25,13 +26,15 @@ export const authenticate = async (req: Request, _res: Response, next: NextFunct
 
   try {
     const payload = verifyToken(token);
-    const business = await businessModel.findById(payload.id);
 
-    if (!business) {
-      return next(httpError("The authenticated business account could not be found.", 401));
-    }
+    const [business, admin] = await Promise.all([
+      businessModel.findById(payload.id),
+      adminModel.findById(payload.id)
+    ]);
 
-    req.user = business;
+    const user = business || admin;
+    if (!user) return next(httpError("The authenticated account could not be found.", 401));
+    req.user = user;
     next();
   } catch (error) {
     next(error);
