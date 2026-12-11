@@ -75,6 +75,10 @@ const appSettings = {
     profileFolder: normalizeEnvValue(process.env.CLOUDINARY_PROFILE_FOLDER) || "lms/profiles",
     logoUrl: process.env.LOGO_URL
   },
+  dispute: {
+    min: Number(process.env.MIN_RESPONSE_HOURS) * 24,
+    max: Number(process.env.MAX_RESPONSE_HOURS) * 24
+  },
 };
 
 export default appSettings;

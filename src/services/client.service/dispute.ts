@@ -21,6 +21,7 @@ import { DisputeSortField } from "../../schema/client.schema/dispute";
 import { handleRefund } from "../../helper/kora";
 import { generateReference } from "../../helper/generators";
 import { walletRepository } from "../../repositories/business.repo/wallet";
+import appSettings from "../../config/environment";
 
 const HOUR_MS = 60 * 60 * 1000;
 
@@ -30,7 +31,11 @@ const hoursFromEnv = (name: string, fallback: number): number => {
 };
 
 const DISPUTE_WINDOW_HOURS = hoursFromEnv("DISPUTE_WINDOW_HOURS", 7 * 24);
-const VENDOR_RESPONSE_HOURS = hoursFromEnv("DISPUTE_RESPONSE_HOURS", 48);
+
+const VENDOR_RESPONSE_HOURS = Math.min(
+  Math.max(hoursFromEnv("DISPUTE_RESPONSE_HOURS", appSettings.dispute.min), appSettings.dispute.min),
+  appSettings.dispute.max
+);
 
 const REASON_LABELS: Record<DisputeReason, string> = {
   not_received: "Item not received",
