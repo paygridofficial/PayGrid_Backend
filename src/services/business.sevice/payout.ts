@@ -52,6 +52,7 @@ export class PayoutService {
   }
 
   async initializePayout(request: IPayoutInitializeRequest): Promise<IPayoutInterface> {
+    const baseApiUrl = appSettings.api.baseUrl.replace(/\/+$/, "");
     const amount = roundMoney(Number(request.amount));
     if (!Number.isFinite(amount) || amount <= 0) throw new Error("Amount must be greater than zero.");
     if (!Types.ObjectId.isValid(request.businessId)) throw new Error("Invalid business.");
@@ -103,6 +104,7 @@ export class PayoutService {
     try {
       const response = await handlePayout({
         reference,
+        notification_url: `${baseApiUrl}/api/v1/payout/webhook`,
         destination: {
           type: "bank_account",
           amount: netAmount,

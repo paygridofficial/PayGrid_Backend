@@ -68,6 +68,7 @@ const appSettings = {
     nin: normalizeEnvValue(process.env.KORA_KYC_NIN_URL),
     service_charge: Number(process.env.SERVICE_CHARGE),
     payout_charge: (Number(process.env.PAYOUT_CHARGE) / 100),
+    payoutNotificationUrl: normalizeEnvValue(process.env.KORA_PAYOUT_WEBHOOK_URL),
   },
   cloudinary: {
     cloudName: normalizeEnvValue(process.env.CLOUDINARY_CLOUD_NAME),

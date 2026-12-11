@@ -43,6 +43,7 @@ export interface IPayoutInitializeResponse {
 
 export interface IPayoutPayload {
     reference: string;
+    notification_url?: string;
     destination: {
         type: "bank_account";
         amount: number;
