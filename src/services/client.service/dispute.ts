@@ -275,16 +275,14 @@ export class DisputeService {
       );
       if (!updated) throw disputeError("The order is no longer in dispute.", 409);
 
-      if (input.outcome === "split") {
-        const vendorShare = Number((transaction.amount - refundAmount).toFixed(2));
-        const moved = await walletRepository.settleEscrow(
-          dispute.businessId.toString(),
-          transaction.amount,
-          vendorShare,
-          session
-        );
-        if (!moved) throw disputeError("The vendor wallet could not be updated.", 409);
-      }
+      const vendorShare = Number((transaction.amount - refundAmount).toFixed(2));
+      const moved = await walletRepository.settleEscrow(
+        dispute.businessId.toString(),
+        transaction.amount,
+        vendorShare,
+        session
+      );
+      if (!moved) throw disputeError("The vendor wallet could not be updated.", 409);
 
       return closed;
     });
