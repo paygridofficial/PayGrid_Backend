@@ -122,6 +122,20 @@ class TransactionRepository {
       .exec();
   }
 
+  async markedAsShipped(id: string, businessId: string): Promise<ITransactionInterface | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+
+    return transactionModel
+      .findOneAndUpdate(
+        { _id: id, businessId, status: "successful", transactionStatus: "paid" },
+        { $set: { transactionStatus: "shipped" } },
+        { new: true }
+      )
+      .select("-delivery_code")
+      .lean<ITransactionInterface>()
+      .exec();
+  }
+
   async setTransactionStatusByReference(
     reference: string,
     allowedCurrent: NonNullable<ITransactionInterface["transactionStatus"]>[],

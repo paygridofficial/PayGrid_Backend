@@ -4,7 +4,7 @@ import * as delivery from "../../controllers/client.controller/delivery";
 import authenticate from "../../middlewares/authenticate";
 import { productImageUpload, requireFiles } from "../../middlewares/fileUpload";
 
-const kycRoutes = (): Router => {
+const transactionRoutes = (): Router => {
   const router = Router();
   router.post("/transactions/links", authenticate, productImageUpload.array("pictures", 3), requireFiles(), transaction.createTransactionLinkHandler);
   router.get("/transactions/links", transaction.getTransactionLinkHandler);
@@ -16,7 +16,8 @@ const kycRoutes = (): Router => {
   router.get("/transactions", authenticate, transaction.getAllHandler);
   router.get("/transactions/:id", authenticate, transaction.getOneHandler);
   router.post("/delivery/confirm", delivery.confirmDeliveryHandler);
+  router.patch("/transactions/ship/:transactionId", authenticate, transaction.shipOrderHandler);
   return router;
 };
 
-export default kycRoutes;
+export default transactionRoutes;

@@ -232,3 +232,16 @@ export const verifyTrackingHandler = async (req: Request, res: Response, next: N
     next(error);
   }
 };
+
+
+export const shipOrderHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const transactionId = getParamString(req.params.transactionId, "transactionId");
+    await transactionService.shipOrder(transactionId, req.user!._id.toString());
+
+    return res.status(200).json({ status: true, message: "Order has been shipped" });
+  } catch (error) {
+    logger.error("Error occurred while shipping order:", error);
+    next(error);
+  }
+};

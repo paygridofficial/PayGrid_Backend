@@ -356,6 +356,72 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /transactions/ship/{transactionId}:
+    patch:
+      tags:
+        - Transactions
+      summary: Mark an order as shipped
+      description: |
+        Used by the vendor after sending the product. Changes the order status from `paid` to `shipped`.
+
+        Only the business that owns the order can do this. The payment must be successful and the order must still be `paid`. Orders that are unpaid, already shipped, delivered, released, disputed or refunded are refused.
+
+        This does not release any money. The money is released only when the customer confirms delivery with the delivery code (`POST /delivery/confirm`).
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: transactionId
+          in: path
+          required: true
+          description: Transaction id (MongoDB ObjectId)
+          schema:
+            type: string
+            example: 6b0e1320cdd2556aeb7381f4
+      responses:
+        '200':
+          description: Order marked as shipped
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipOrderResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Transaction not found, the id is invalid, or it belongs to another business
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: false
+                message: Transaction not found.
+        '409':
+          description: The order cannot be marked as shipped in its current state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                notPaid:
+                  summary: Payment not completed
+                  value:
+                    status: false
+                    message: Payment has not been completed for this order.
+                alreadyShipped:
+                  summary: Already shipped
+                  value:
+                    status: false
+                    message: This order has already been marked as shipped.
+                notShippable:
+                  summary: Other status, such as disputed or released
+                  value:
+                    status: false
+                    message: This order cannot be marked as shipped.
+
   /delivery/confirm:
     post:
       tags:
@@ -625,7 +691,7 @@ components:
       properties:
         event:
           type: string
-          enum: [charge.success, charge.failed]
+          enum: [charge.success, charge.failed, transfer.success, transfer.failed]
           example: charge.success
         data:
           type: object
@@ -784,7 +850,7 @@ components:
           example: successful
         transactionStatus:
           type: string
-          description: Order status. Starts as awaiting_payment and becomes paid when the payment is confirmed.
+          description: Order status. Starts as awaiting_payment, becomes paid when the payment is confirmed, shipped when the vendor ships it, and released when the customer confirms delivery. It becomes disputed or refunded through the dispute process.
           enum: [awaiting_payment, paid, shipped, delivered, released, disputed, refunded]
           example: paid
         refundedAmount:
@@ -856,6 +922,16 @@ components:
           example: true
         data:
           $ref: '#/components/schemas/TransactionRecord'
+
+    ShipOrderResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Order has been shipped
 
     ConfirmDeliveryRequest:
       type: object

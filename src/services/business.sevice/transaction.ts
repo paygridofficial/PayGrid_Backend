@@ -266,6 +266,23 @@ export class TransactionService {
     return transaction;
   }
 
+  async shipOrder(transactionId: string, businessId: string): Promise<ITransactionInterface> {
+    const existing = await transactionRepository.findOneForBusiness(transactionId, businessId);
+    if (!existing) throw statusError("Transaction not found.", 404);
+
+    if (existing.status !== "successful") {
+      throw statusError("Payment has not been completed for this order.", 409);
+    }
+    if (existing.transactionStatus === "shipped" || existing.transactionStatus === "delivered") {
+      throw statusError("This order has already been marked as shipped.", 409);
+    }
+
+    const shipped = await transactionRepository.markedAsShipped(transactionId, businessId);
+    if (!shipped) throw statusError("This order cannot be marked as shipped.", 409);
+
+    return shipped;
+  }
+
   async getOneByTrackingId(request: { trackingId: string }): Promise<{ client_name: string; client_email: string }> {
     const transaction = await transactionRepository.findTrackingId(request.trackingId.toUpperCase());
     if (!transaction) throw statusError("Transaction not found.", 404);
