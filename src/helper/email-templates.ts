@@ -1,7 +1,8 @@
 import appSettings from "../config/environment";
 export const BRAND_NAME = appSettings.brevo.name;
-export const SUPPORT_EMAIL = appSettings.brevo.supportEmail;
-const LOGO_URL = appSettings.cloudinary.logoUrl?.trim() || "";
+export const SUPPORT_EMAIL = appSettings.brevo.email;
+const LOGO_URL = process.env.EMAIL_LOGO_URL?.trim() || "";
+
 const COLOR = {
   deepTeal: "#174C4F",
   oceanTeal: "#286F6A",
@@ -114,9 +115,9 @@ export const emailFallbackLink = (url: string): string => {
   `;
 };
 
-const logoMark = (): string => {
+const logoGlyph = (): string => {
   if (LOGO_URL) {
-    return `<img src="${escapeEmailHtml(LOGO_URL)}" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; border: 0;" />`;
+    return `<img src="${escapeEmailHtml(LOGO_URL)}" width="30" height="30" alt="" style="display: block; width: 30px; height: 30px; border: 0;" />`;
   }
 
   const tile = (fill: string, stroke: string, radius: string): string =>
@@ -125,16 +126,26 @@ const logoMark = (): string => {
   return `
     <table role="presentation" cellpadding="0" cellspacing="2" border="0">
       <tr>
-        ${tile(COLOR.softMint, COLOR.softMint, "4px 0 0 0")}
-        ${tile("#386668", COLOR.paleSage, "0 4px 0 0")}
+        ${tile(COLOR.deepTeal, COLOR.deepTeal, "4px 0 0 0")}
+        ${tile(COLOR.paleSage, COLOR.deepTeal, "0 4px 0 0")}
       </tr>
       <tr>
-        ${tile("#386668", COLOR.paleSage, "0 0 0 4px")}
-        ${tile(COLOR.paleSage, COLOR.paleSage, "0 0 4px 0")}
+        ${tile(COLOR.paleSage, COLOR.deepTeal, "0 0 0 4px")}
+        ${tile(COLOR.softMint, COLOR.softMint, "0 0 4px 0")}
       </tr>
     </table>
   `;
 };
+
+const logoMark = (): string => `
+  <table role="presentation" cellpadding="0" cellspacing="0" border="0">
+    <tr>
+      <td align="center" bgcolor="${COLOR.white}" style="padding: 9px; background-color: ${COLOR.white}; border-radius: 14px;">
+        ${logoGlyph()}
+      </td>
+    </tr>
+  </table>
+`;
 
 export interface EmailLayoutOptions {
   title: string;
