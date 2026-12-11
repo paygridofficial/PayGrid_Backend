@@ -1,6 +1,6 @@
 import { ClientSession, QueryFilter, Types, UpdateQuery } from "mongoose";
 import transactionModel from "../../models/business.model/transaction";
-import { ITransactionInterface, PaymentStatus } from "../../interface/business.interface/transaction";
+import { IShippedInterface, ITransactionInterface, PaymentStatus } from "../../interface/business.interface/transaction";
 
 class TransactionRepository {
   async findById(id: string): Promise<ITransactionInterface | null> {
@@ -122,13 +122,13 @@ class TransactionRepository {
       .exec();
   }
 
-  async markedAsShipped(id: string, businessId: string): Promise<ITransactionInterface | null> {
+  async markedAsShipped(data: IShippedInterface, id: string, businessId: string): Promise<ITransactionInterface | null> {
     if (!Types.ObjectId.isValid(id)) return null;
 
     return transactionModel
       .findOneAndUpdate(
         { _id: id, businessId, status: "successful", transactionStatus: "paid" },
-        { $set: { transactionStatus: "shipped" } },
+        { $set: { transactionStatus: "shipped", courrier_name: data.courrier_name, courrier_phone: data.courrier_phone } },
         { new: true }
       )
       .select("-delivery_code")

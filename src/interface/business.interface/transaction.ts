@@ -83,6 +83,8 @@ export interface ITransactionInterface {
   amount: number;
   duration: number;
   currency: string;
+  courrier_name: string;
+  courrier_phone: string;
   delivery_code?: string | null;
   client_name: string;
   client_email: string;
@@ -123,4 +125,9 @@ export interface ITrackingId {
 export interface IVerifyTracking {
   email: string;
   otp: string;
+}
+
+export interface IShippedInterface {
+  courrier_name: string;
+  courrier_phone: string;
 }

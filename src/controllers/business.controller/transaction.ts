@@ -4,8 +4,8 @@ import logger from "../../utils/logger";
 import { getParamString } from "../../helper/params";
 import validate from "../../middlewares/validation";
 import { paymentLinkService } from "../../services/business.sevice/paymentLink";
-import { createLinkSchema, payLinkSchema, trackingSchema, verifyTransactionOtpSchema } from "../../schema/business.schema/transaction";
-import { IPaymentWebhookPayload, ITrackingId, IVerifyTracking } from "../../interface/business.interface/transaction";
+import { createLinkSchema, payLinkSchema, shippedSchema, trackingSchema, verifyTransactionOtpSchema } from "../../schema/business.schema/transaction";
+import { IPaymentWebhookPayload, IShippedInterface, ITrackingId, IVerifyTracking } from "../../interface/business.interface/transaction";
 import { IPayoutWebhookPayload } from "../../interface/business.interface/payout";
 import { isValidKoraSignature } from "../../helper/kora";
 import { transactionService } from "../../services/business.sevice/transaction";
@@ -237,7 +237,10 @@ export const verifyTrackingHandler = async (req: Request, res: Response, next: N
 export const shipOrderHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const transactionId = getParamString(req.params.transactionId, "transactionId");
-    await transactionService.shipOrder(transactionId, req.user!._id.toString());
+    const requestBody = req.body;
+    if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
+    const validateRequestData = validate(requestBody, shippedSchema);
+    await transactionService.shipOrder(validateRequestData as IShippedInterface, transactionId, req.user!._id.toString());
 
     return res.status(200).json({ status: true, message: "Order has been shipped" });
   } catch (error) {

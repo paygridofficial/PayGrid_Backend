@@ -22,3 +22,9 @@ export const verifyTransactionOtpSchema = z.object({
   email: z.string().email("Enter a valid email"),
   otp: z.string().length(6, "OTP must be 6 characters long")
 });
+
+
+export const shippedSchema = z.object({
+  courrier_name: z.string().trim().min(2, "Courrier name must be at least 2 characters"),
+  courrier_phone: z.string().regex(/^0[789][01]\d{8}$/, "Enter a valid phone-number"),
+});
