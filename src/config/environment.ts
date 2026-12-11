@@ -62,6 +62,7 @@ const appSettings = {
     notificationUrl: normalizeEnvValue(process.env.KORA_WEBHOOK_URL),
     verifyUrl: normalizeEnvValue(process.env.KORA_VERIFY_URL),
     payoutUrl: normalizeEnvValue(process.env.KORA_PAYOUT_URL),
+    verifyPayoutUrl: normalizeEnvValue(process.env.KORA_PAYOUT_VERIFY_URL),
     refundUrl: normalizeEnvValue(process.env.KORA_REFUND_URL),
     bvn: normalizeEnvValue(process.env.KORA_KYC_BVN_URL),
     nin: normalizeEnvValue(process.env.KORA_KYC_NIN_URL),

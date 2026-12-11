@@ -5,6 +5,8 @@ import validate from "../../middlewares/validation";
 import { payoutSchema } from "../../schema/business.schema/payout";
 import { payoutService } from "../../services/business.sevice/payout";
 import { buildPagination } from "../../helper/pagination";
+import { isValidKoraSignature } from "../../helper/kora";
+import { IPayoutWebhookPayload } from "../../interface/business.interface/payout";
 
 export const payoutHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
@@ -21,6 +23,65 @@ export const payoutHandler = async (req: Request, res: Response, next: NextFunct
     });
   } catch (error) {
     logger.error("Error occurred while starting payout:", error);
+    next(error);
+  }
+};
+
+export const verifyPayoutHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const reference = req.query.reference;
+    if (typeof reference !== "string" || reference.trim().length === 0) {
+      throw new Error("Payout reference is required.");
+    }
+
+    const result = await payoutService.verifyPayout(reference.trim(), req.user!._id.toString());
+
+    return res.status(200).json({
+      status: true,
+      message: "Payout verification completed.",
+      data: result,
+    });
+  } catch (error) {
+    logger.error("Error occurred while verifying payout:", error);
+    next(error);
+  }
+};
+
+const PAYOUT_EVENTS = new Set(["transfer.success", "transfer.failed"]);
+
+export const payoutWebhookHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const requestBody = req.body as IPayoutWebhookPayload;
+
+    if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
+    if (!requestBody.data?.reference || !requestBody.event) throw new Error("Invalid webhook payload");
+
+    if (!isValidKoraSignature(requestBody.data, req.header("x-korapay-signature"))) {
+      logger.warn("Payout webhook rejected: invalid signature.", { correlationId: req.correlationId });
+      return res.status(401).json({ status: false, message: "Invalid signature" });
+    }
+
+    if (!PAYOUT_EVENTS.has(requestBody.event)) {
+      return res.status(200).json({ status: true, message: "Event ignored", correlationId: req.correlationId });
+    }
+
+    try {
+      await payoutService.processWebhook(requestBody);
+    } catch (error) {
+      if (error instanceof Error && error.message === "Payout record not found.") {
+        logger.warn("Payout webhook acknowledged without processing.", { reference: requestBody.data.reference });
+        return res.status(200).json({ status: true, message: "Webhook acknowledged", correlationId: req.correlationId });
+      }
+      throw error;
+    }
+
+    return res.json({
+      status: true,
+      message: "Webhook processed successfully",
+      correlationId: req.correlationId,
+    });
+  } catch (error) {
+    logger.error("Error occurred while processing payout webhook:", error);
     next(error);
   }
 };

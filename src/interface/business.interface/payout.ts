@@ -98,3 +98,17 @@ export interface IPayoutWebhookPayload {
         message?: string;
     };
 }
+
+export interface IPayoutVerifyResponse {
+    status: boolean;
+    message: string;
+    data?: {
+        reference: string;
+        status: string;
+        amount?: number | string;
+        fee?: number | string;
+        currency?: string;
+        narration?: string;
+        message?: string;
+    };
+}

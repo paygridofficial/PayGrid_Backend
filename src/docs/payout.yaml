@@ -156,6 +156,76 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/ErrorResponse"
+  /payouts/verify:
+    get:
+      tags: [Payouts]
+      summary: Verify a payout
+      description: |
+        Checks the payout status with Kora and updates it. Use this if the webhook has not arrived or you want to confirm a `pending` payout.
+        - `success` at Kora marks the payout `successful`.
+        - `failed` at Kora marks the payout `failed` and returns the full `amount` to the wallet balance.
+        - `processing` at Kora leaves the payout `pending`.
+
+        Only payouts that belong to the logged in business can be verified. A payout that is already `successful` or `failed` is returned as it is, without calling Kora.
+      security:
+        - bearerAuth: []
+      parameters:
+        - in: query
+          name: reference
+          required: true
+          description: Payout reference (starts with `PGO-`)
+          schema:
+            type: string
+            example: PGO-9F3A1C7B2D40
+      responses:
+        "200":
+          description: Payout verification completed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: boolean
+                    example: true
+                  message:
+                    type: string
+                    example: Payout verification completed.
+                  data:
+                    $ref: "#/components/schemas/PayoutRecord"
+        "400":
+          description: Payout reference is missing
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: false
+                message: Payout reference is required.
+        "401":
+          description: Missing or invalid token
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "404":
+          description: Payout not found, or it belongs to another business
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: false
+                message: Payout not found.
+        "502":
+          description: Kora could not be reached or rejected the verification request
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: false
+                message: Unable to verify payout at the moment.
   /payouts/{id}:
     get:
       tags: [Payouts]
@@ -198,6 +268,62 @@ paths:
               example:
                 status: false
                 message: Payout not found.
+  /payout/webhook:
+    post:
+      tags: [Payouts]
+      summary: Kora payout webhook
+      description: |
+        Called by Kora, not by the frontend. The request must carry a valid `x-korapay-signature` header (HMAC SHA256 of the `data` object, signed with the Kora secret key).
+
+        - `transfer.success` marks the payout `successful`.
+        - `transfer.failed` marks the payout `failed` and returns the full `amount` to the wallet balance.
+        - Any other event is acknowledged and ignored.
+        - Repeated deliveries are safe. A payout that is no longer `pending` is not changed again.
+        - An unknown payout reference is acknowledged with 200 so Kora stops retrying.
+      parameters:
+        - in: header
+          name: x-korapay-signature
+          required: true
+          description: HMAC SHA256 of the `data` object, signed with the Kora secret key
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/PayoutWebhookPayload"
+            example:
+              event: transfer.success
+              data:
+                reference: PGO-9F3A1C7B2D40
+                status: success
+                amount: 7500
+                fee: 0
+                currency: NGN
+                message: Payout successful
+      responses:
+        "200":
+          description: Webhook processed, acknowledged or ignored
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/WebhookResponse"
+        "400":
+          description: Empty or invalid webhook payload
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+        "401":
+          description: Invalid signature
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorResponse"
+              example:
+                status: false
+                message: Invalid signature
 components:
   securitySchemes:
     bearerAuth:
@@ -214,6 +340,49 @@ components:
           minimum: 0.01
           description: Amount to withdraw from the wallet balance, in naira. Maximum 2 decimal places. The platform charge is taken from this amount.
           example: 10000
+    PayoutWebhookPayload:
+      type: object
+      required: [event, data]
+      properties:
+        event:
+          type: string
+          enum: [transfer.success, transfer.failed]
+          example: transfer.success
+        data:
+          type: object
+          required: [reference]
+          additionalProperties: true
+          properties:
+            reference:
+              type: string
+              example: PGO-9F3A1C7B2D40
+            status:
+              type: string
+              example: success
+            amount:
+              type: number
+              example: 7500
+            fee:
+              type: number
+              example: 0
+            currency:
+              type: string
+              example: NGN
+            message:
+              type: string
+              example: Payout successful
+    WebhookResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Webhook processed successfully
+        correlationId:
+          type: string
+          example: req-123456
     PayoutRecord:
       type: object
       properties:

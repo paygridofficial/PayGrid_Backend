@@ -8,7 +8,7 @@ import {
   IGatewayVerifyResponse,
 } from "../interface/business.interface/transaction";
 import { IKycInitializeRequest, IKycInitializeResponse } from "../interface/business.interface/kyc";
-import { IPayoutInitializeResponse, IPayoutPayload, IRefundInitializeResponse, IRefundPayload } from "../interface/business.interface/payout";
+import { IPayoutInitializeResponse, IPayoutPayload, IPayoutVerifyResponse, IRefundInitializeResponse, IRefundPayload } from "../interface/business.interface/payout";
 
 
 export const isValidKoraSignature = (data: unknown, signature: string | undefined): boolean => {
@@ -185,5 +185,36 @@ export const handlePayout = async (payload: IPayoutPayload): Promise<IPayoutInit
     });
 
     throw new Error("Unable to initialize payment at the moment.", { cause: getErrorMessage(error) });
+  }
+};
+
+export const verifyPayout = async (reference: string): Promise<IPayoutVerifyResponse> => {
+  if (!appSettings.kora.verifyPayoutUrl || !appSettings.kora.secretKey) {
+    logger.error("Payment gateway is not configured correctly.", {
+      provider: "kora",
+      hasVerifyPayoutUrl: Boolean(appSettings.kora.verifyPayoutUrl),
+      hasSecretKey: Boolean(appSettings.kora.secretKey),
+    });
+    throw new Error("Payment gateway is not configured correctly.");
+  }
+
+  try {
+    const { data } = await axios.get<IPayoutVerifyResponse>(
+      `${appSettings.kora.verifyPayoutUrl}/${encodeURIComponent(reference)}`,
+      { headers: authHeaders(), timeout: 15000 }
+    );
+
+    return data;
+  } catch (error: unknown) {
+    logger.error("Error verifying payout.", {
+      provider: "kora",
+      reference,
+      error: getErrorMessage(error),
+    });
+
+    throw Object.assign(new Error("Unable to verify payout at the moment."), {
+      statusCode: 502,
+      cause: getErrorMessage(error),
+    });
   }
 };

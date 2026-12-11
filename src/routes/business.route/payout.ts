@@ -7,7 +7,9 @@ const payoutRoutes = (): Router => {
 
   router.post("/payouts", authenticate, payout.payoutHandler);
   router.get("/payouts", authenticate, payout.getAllPayoutsHandler);
+  router.get("/payouts/verify", authenticate, payout.verifyPayoutHandler);
   router.get("/payouts/:id", authenticate, payout.getOnePayoutHandler);
+  router.post("/payout/webhook", payout.payoutWebhookHandler);
 
   return router;
 };

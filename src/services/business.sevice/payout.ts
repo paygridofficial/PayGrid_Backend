@@ -11,7 +11,7 @@ import { payoutRepository } from "../../repositories/business.repo/payout";
 import { walletRepository } from "../../repositories/business.repo/wallet";
 import { kycRepository } from "../../repositories/business.repo/kyc";
 import { businessRepository } from "../../repositories/auth.repo/auth";
-import { handlePayout } from "../../helper/kora";
+import { handlePayout, verifyPayout as verifyKoraPayout } from "../../helper/kora";
 import { runInTransaction } from "../../utils/dbTransaction";
 import appSettings from "../../config/environment";
 import logger from "../../utils/logger";
@@ -143,6 +143,31 @@ export class PayoutService {
 
     const refreshed = await payoutRepository.findByReference(reference);
     if (!refreshed) throw new Error("Payout record not found.");
+    return refreshed;
+  }
+
+  async verifyPayout(reference: string, businessId: string): Promise<IPayoutInterface> {
+    const payout = await payoutRepository.findByReference(reference);
+    if (!payout || payout.businessId.toString() !== businessId) {
+      throw statusError("Payout not found.", 404);
+    }
+
+    if (payout.status === "pending") {
+      const response = await verifyKoraPayout(reference);
+      if (response.status === false) {
+        throw statusError(response.message || "Unable to verify payout at the moment.", 502);
+      }
+
+      const gatewayStatus = String(response.data?.status ?? "processing").toLowerCase();
+      if (gatewayStatus === "success") {
+        await this.markSuccessful(reference);
+      } else if (gatewayStatus === "failed") {
+        await this.failAndReverse(reference, response.data?.message ?? "Payout failed at the gateway.");
+      }
+    }
+
+    const refreshed = await payoutRepository.findByReference(reference);
+    if (!refreshed) throw statusError("Payout not found.", 404);
     return refreshed;
   }
 
