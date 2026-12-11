@@ -166,7 +166,15 @@ export class DisputeService {
 
       logger.info("Dispute raised.", { reference, disputeId: dispute._id.toString() });
 
-      await this.notifyRaised(transaction, dispute);
+      try {
+        await this.notifyRaised(transaction, dispute);
+      } catch (error) {
+        logger.error("Failed to send dispute notifications.", {
+          reference,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+
       return { dispute: toBuyerView(dispute), created: true };
     } catch (error) {
       const code = (error as { code?: unknown }).code;

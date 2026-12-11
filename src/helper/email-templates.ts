@@ -1,7 +1,4 @@
-// 
-
 import appSettings from "../config/environment";
-
 export const BRAND_NAME = appSettings.brevo.name;
 export const SUPPORT_EMAIL = appSettings.brevo.supportEmail;
 const LOGO_URL = appSettings.cloudinary.logoUrl?.trim() || "";

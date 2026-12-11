@@ -5,14 +5,12 @@ import { disputeEvidenceUpload, MAX_EVIDENCE_FILES, verifyEvidenceImages } from 
 
 const disputeRoutes = (): Router => {
   const router = Router();
-
   router.post(
     "/disputes",
     disputeEvidenceUpload.array("photos", MAX_EVIDENCE_FILES),
     verifyEvidenceImages,
     dispute.createDisputeHandler
   );
-
   router.get("/disputes", authenticate, dispute.getAllDisputesHandler);
   router.get("/disputes/:id", authenticate, dispute.getOneDisputeHandler);
   router.post(
@@ -22,11 +20,9 @@ const disputeRoutes = (): Router => {
     verifyEvidenceImages,
     dispute.replyDisputeHandler
   );
-
-  router.get("/admin/disputes",  authorize("admin"), dispute.getAllDisputesAdminHandler);
-  router.get("/admin/disputes/:id",  authorize("admin"), dispute.getOneDisputeAdminHandler);
-  router.patch("/admin/disputes/:id/resolve",  authorize("admin"), dispute.resolveDisputeHandler);
-
+  router.get("/admin/disputes", authenticate, authorize("admin"), dispute.getAllDisputesAdminHandler);
+  router.get("/admin/disputes/:id", authenticate, authorize("admin"), dispute.getOneDisputeAdminHandler);
+  router.patch("/admin/disputes/:id/resolve", authenticate, authorize("admin"), dispute.resolveDisputeHandler);
   return router;
 };
 
