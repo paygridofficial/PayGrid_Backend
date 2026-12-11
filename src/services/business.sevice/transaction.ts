@@ -269,17 +269,11 @@ export class TransactionService {
   async shipOrder(transactionId: string, businessId: string): Promise<ITransactionInterface> {
     const existing = await transactionRepository.findOneForBusiness(transactionId, businessId);
     if (!existing) throw statusError("Transaction not found.", 404);
-
-    if (existing.status !== "successful") {
-      throw statusError("Payment has not been completed for this order.", 409);
-    }
-    if (existing.transactionStatus === "shipped" || existing.transactionStatus === "delivered") {
-      throw statusError("This order has already been marked as shipped.", 409);
-    }
-
+    if (existing.status !== "successful") throw statusError("Payment has not been completed for this order.", 409);
+    if (existing.transactionStatus === "shipped" || existing.transactionStatus === "delivered") throw statusError("This order has already been marked as shipped.", 409);
+    if (existing.transactionStatus === "disputed") throw statusError("This order can not be shipped at this point.", 409);
     const shipped = await transactionRepository.markedAsShipped(transactionId, businessId);
     if (!shipped) throw statusError("This order cannot be marked as shipped.", 409);
-
     return shipped;
   }
 
