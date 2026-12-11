@@ -4,7 +4,7 @@ info:
   version: 1.0.0
   description: |
     A buyer pays through a PayGrid link and the vendor is not paid out right away. If something goes wrong, the buyer raises a dispute, the vendor replies, and PayGrid makes the final decision (release, refund or split).
-    Amounts are in naira. Money movement is simulated for now: the order status and the decision are recorded, but no real money is moved.
+    Amounts are in naira. For a refund or a split, the refund is sent to the buyer through Kora. For a split, the vendor's share also moves from pending balance to withdrawable balance.
 
 servers:
   - url: https://paygrid-backend.onrender.com/api/v1
@@ -18,7 +18,7 @@ tags:
   - name: Vendor Disputes
     description: Routes for the logged-in vendor
   - name: Admin Disputes
-    description: PayGrid review and decision. Needs the x-admin-key header.
+    description: PayGrid review and decision. Needs a logged-in account with the admin role (Bearer token).
 
 paths:
   /disputes:
@@ -29,7 +29,7 @@ paths:
       description: |
         Public route. The buyer is identified by the order reference and the email used to pay.
         Allowed only while the order is paid, shipped or delivered, and inside the dispute window.
-        The order becomes disputed and the vendor's payout is paused. The vendor has 48 hours (respondBy) to reply.
+        The order becomes disputed and the vendor's payout is paused. The vendor has between 2 and 7 days (respondBy, 2 days by default) to reply.
         Safe to repeat: a second submit for the same order returns the existing dispute with status 200 and creates nothing new.
         Both the buyer and the vendor are emailed.
       requestBody:
@@ -185,7 +185,7 @@ paths:
       summary: List all disputes (admin)
       description: Returns a paginated list of every dispute, with the buyer's phone number and the audit trail, so PayGrid can investigate.
       security:
-        - adminKey: []
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/Limit'
@@ -200,13 +200,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/GetAllDisputesResponse'
         '401':
-          description: Missing or wrong admin key
+          description: Missing or invalid Bearer token
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
-        '503':
-          description: Admin access is not configured on the server
+        '403':
+          description: The logged-in account does not have the admin role
           content:
             application/json:
               schema:
@@ -219,7 +219,7 @@ paths:
       summary: Get one dispute (admin)
       description: Returns any dispute with the order details, the buyer's phone number and the audit trail.
       security:
-        - adminKey: []
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/DisputeId'
       responses:
@@ -230,7 +230,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/GetOneDisputeResponse'
         '401':
-          description: Missing or wrong admin key
+          description: Missing or invalid Bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The logged-in account does not have the admin role
           content:
             application/json:
               schema:
@@ -250,11 +256,12 @@ paths:
       description: |
         PayGrid's decision is final. It can be made once the vendor has replied, or after respondBy has passed.
         release: the vendor wins. The order becomes released.
-        refund: the buyer wins. The order becomes refunded and the buyer is refunded the full amount.
-        split: the order becomes released with a refunded amount. refundAmount is required and must be more than 0 and less than the order amount.
-        The buyer and the vendor are both emailed. Money movement is simulated.
+        refund: the buyer wins. The order becomes refunded and the buyer is refunded the full order amount through Kora.
+        split: the order becomes released. refundAmount is sent to the buyer through Kora and the rest moves to the vendor's withdrawable balance. refundAmount is required and must be more than 0 and less than the order amount.
+        For refund and split, the refund is requested from Kora first. If Kora rejects it, the dispute stays open and nothing changes, so the admin can try again.
+        The buyer and the vendor are both emailed.
       security:
-        - adminKey: []
+        - bearerAuth: []
       parameters:
         - $ref: '#/components/parameters/DisputeId'
       requestBody:
@@ -281,7 +288,13 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '401':
-          description: Missing or wrong admin key
+          description: Missing or invalid Bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The logged-in account does not have the admin role
           content:
             application/json:
               schema:
@@ -298,6 +311,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+        '502':
+          description: Kora could not process the refund. The dispute has not been resolved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: false
+                message: Unable to process the refund at the moment. The dispute has not been resolved.
 
 components:
   securitySchemes:
@@ -305,10 +327,6 @@ components:
       type: http
       scheme: bearer
       bearerFormat: JWT
-    adminKey:
-      type: apiKey
-      in: header
-      name: x-admin-key
 
   parameters:
     DisputeId:
@@ -488,7 +506,7 @@ components:
         moneyMovement:
           type: string
           enum: [simulated]
-          description: No real money has moved. The decision and the order status are recorded only.
+          description: A fixed label stored with the decision. The refund itself is sent through Kora for refund and split outcomes.
           example: simulated
 
     DisputeEvent:
