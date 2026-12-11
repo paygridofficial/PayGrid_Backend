@@ -9,7 +9,7 @@ export const createLinkSchema = z.object({
 });
 
 export const payLinkSchema = z.object({
-  name: z.string("Full name is required").trim().min(3, "Full name must be at least 3 characters").max(80, "Full name is too long").regex(/^[A-Za-z]+(?:[- ][A-Za-z]+)+$/, "Please enter your full name"),
+  name: z.string("Full name is required").trim().min(3, "Full name must be at least 3 characters").max(80, "Full name is too long").regex(/^[A-Za-z]+(?:[-'][A-Za-z]+)+$/, "Please enter your full name"),
   email: z.string().trim().toLowerCase().email("Enter a valid email"),
   phone_number: z.string().regex(/^0[789][01]\d{8}$/, "Enter a valid phone-number"),
 });

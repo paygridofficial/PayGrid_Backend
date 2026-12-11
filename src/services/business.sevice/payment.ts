@@ -30,8 +30,8 @@ const resolveFailureReason = (payload: { message?: string; narration?: string; s
 
 export class PaymentService {
   private buildPaymentUrls() {
-    const baseApiUrl = appSettings.api.baseUrl.replace(/\/+$/, "");
     const redirectUrl = appSettings.api.redirectUrl.replace(/\/+$/, "");
+    const baseApiUrl = appSettings.api.baseUrl.replace(/\/+$/, ""); 
 
     return {
       redirectUrl: `${redirectUrl}/pay/status`,
