@@ -53,7 +53,8 @@ const appSettings = {
   brevo: {
     name: normalizeEnvValue(process.env.BREVO_SENDER_NAME) || "Skill Scale Up",
     email: normalizeEnvValue(process.env.BREVO_SENDER_EMAIL),
-    apiKey: normalizeEnvValue(process.env.BREVO_API_KEY)
+    apiKey: normalizeEnvValue(process.env.BREVO_API_KEY),
+    supportEmail: normalizeEnvValue(process.env.SUPPORT_EMAIL),
   },
   kora: {
     secretKey: normalizeEnvValue(process.env.KORA_SECRET_KEY),

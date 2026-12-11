@@ -3,16 +3,8 @@
 import appSettings from "../config/environment";
 
 export const BRAND_NAME = appSettings.brevo.name;
-export const SUPPORT_EMAIL = appSettings.brevo.email;
-
-/**
- * Optional: a hosted PNG of the PayGrid logo mark (about 96x96, transparent background).
- * Set EMAIL_LOGO_URL in your environment to use it. If it is empty, the logo is drawn
- * with plain HTML below, which needs no hosting and works in every email app.
- */
+export const SUPPORT_EMAIL = appSettings.brevo.supportEmail;
 const LOGO_URL = appSettings.cloudinary.logoUrl?.trim() || "";
-
-/* ---------- PayGrid brand palette (same values as the web app) ---------- */
 const COLOR = {
   deepTeal: "#174C4F",
   oceanTeal: "#286F6A",
@@ -20,9 +12,9 @@ const COLOR = {
   warmIvory: "#F6F8F5",
   paleSage: "#E8F3EF",
   charcoal: "#172B2B",
-  body: "#3A4E4E", // charcoal, softened for paragraphs
-  muted: "#6B7F7D", // captions and labels
-  line: "#DCE9E4", // borders and dividers
+  body: "#3A4E4E", 
+  muted: "#6B7F7D", 
+  line: "#DCE9E4", 
   success: "#1F7A5C",
   successSoft: "#E3F4ED",
   error: "#C84B31",
@@ -125,13 +117,11 @@ export const emailFallbackLink = (url: string): string => {
   `;
 };
 
-/** The PayGrid mark: four tiles, drawn with table cells so it renders in every email app. */
 const logoMark = (): string => {
   if (LOGO_URL) {
     return `<img src="${escapeEmailHtml(LOGO_URL)}" width="34" height="34" alt="" style="display: block; width: 34px; height: 34px; border: 0;" />`;
   }
 
-  // "Light" variant of the logo, for use on the deep teal header.
   const tile = (fill: string, stroke: string, radius: string): string =>
     `<td width="11" height="11" bgcolor="${fill}" style="width: 11px; height: 11px; background-color: ${fill}; border: 1px solid ${stroke}; border-radius: ${radius}; font-size: 0; line-height: 0;">&nbsp;</td>`;
 
