@@ -29,6 +29,7 @@ export class TransactionService {
   private buildVerificationResponse(record: ITransactionInterface): IPaymentVerificationResponse {
     return {
       reference: record.reference,
+      trackingId: record?.trackingId || "",
       paymentStatus: record.status,
       amount: record.amount,
       currency: record.currency,

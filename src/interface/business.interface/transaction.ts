@@ -70,6 +70,7 @@ export interface IPaymentWebhookPayload {
 
 export interface IPaymentVerificationResponse {
   reference: string;
+  trackingId: string;
   paymentStatus: PaymentStatus;
   amount: number;
   currency: string;
