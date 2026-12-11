@@ -10,8 +10,8 @@ const transactionSchema = new Schema<ITransactionInterface>({
   duration: { type: Number, required: true, min: 1, max: 14 },
   currency: { type: String, required: true, trim: true },
   reference: { type: String, required: true, unique: true, trim: true },
-  delivery_code: { type: String, trim: true },
-  trackingId: { type: String, trim: true },
+  delivery_code: { type: String, trim: true, uppercase: true },
+  trackingId: { type: String, trim: true, uppercase: true },
   item: {
     name: { type: String, trim: true },
     description: { type: String, trim: true, required: true },

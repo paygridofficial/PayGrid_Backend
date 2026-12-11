@@ -6,6 +6,7 @@ import { profileImageUpload, requireFiles } from "../../middlewares/fileUpload";
 const authRoutes = (): Router => {
   const router = Router();
   router.post("/auth/register", auth.registerHandler);
+  router.post("/admin/pg/team/auth", auth.adminRegisterHandler);
   router.post("/auth/verify", auth.verifyHandler);
   router.post("/auth/forget", auth.forgetPasswordHandler);
   router.post("/auth/reset", auth.resetPasswordHandler);

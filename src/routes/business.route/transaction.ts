@@ -1,5 +1,6 @@
 import { Router } from "express";
 import * as transaction from "../../controllers/business.controller/transaction";
+import * as delivery from "../../controllers/client.controller/delivery";
 import authenticate from "../../middlewares/authenticate";
 import { productImageUpload, requireFiles } from "../../middlewares/fileUpload";
 
@@ -14,6 +15,7 @@ const kycRoutes = (): Router => {
   router.post("/transactions/verify", transaction.verifyTrackingHandler);
   router.get("/transactions", authenticate, transaction.getAllHandler);
   router.get("/transactions/:id", authenticate, transaction.getOneHandler);
+  router.post("/delivery/confirm", delivery.confirmDeliveryHandler);
   return router;
 };
 

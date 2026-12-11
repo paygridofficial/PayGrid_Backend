@@ -1,6 +1,6 @@
 import appSettings from "../../config/environment";
 import { generateOtp } from "../../helper/generators";
-import { IBusinessRegistrationInterface, IForgetPasswordInterface, IGetAccountInterface, ILoginInterface, IResetPasswordInterface, IUpdatePasswordInterface, IUpdateProfilePictureInterface, IVerifyOtpInterface } from "../../interface/auth.interface/auth";
+import { IAdminRegistrationInterface, IBusinessRegistrationInterface, IForgetPasswordInterface, IGetAccountInterface, ILoginInterface, IResetPasswordInterface, IUpdatePasswordInterface, IUpdateProfilePictureInterface, IVerifyOtpInterface } from "../../interface/auth.interface/auth";
 import { deleteCachedData, getCachedData, setCachedData } from "../../config/redis";
 import { brevoEmailService } from "../../utils/brevo";
 import { comparePassword, hashPassword } from "../../helper/password";
@@ -54,6 +54,29 @@ export const registerBusiness = async (request: IBusinessRegistrationInterface) 
   await setCachedData(cacheKey, otp, 600);
   await brevoEmailService.sendOtpEmail(normalizedEmail, otp, request.name);
   logger.info(`OTP email sent successfully to ${normalizedEmail}`);
+};
+
+
+export const registerAdmin = async (request: IAdminRegistrationInterface) => {
+  const normalizedEmail = request.email.trim().toLowerCase();
+  const existingBusiness = await businessRepository.adminFindEmail(normalizedEmail);
+
+  if (existingBusiness?.isVerified) {
+    const error = new Error(`An admin with this ${existingBusiness.email} already exists.`) as Error & {
+      statusCode: number;
+    };
+    error.statusCode = 409;
+    throw error;
+  }
+
+  const payload = {
+    name: request.name,
+    email: normalizedEmail,
+    password: await hashPassword(request.password),
+  };
+
+  await businessRepository.createAdmin(payload);
+  logger.info('Admin created successfully');
 };
 
 
@@ -149,13 +172,19 @@ export const resetPassword = async (request: IResetPasswordInterface) => {
 
 export const login = async (request: ILoginInterface) => {
   const normalizedEmail = request.email.trim().toLowerCase();
-  const business = await businessRepository.findEmail(normalizedEmail);
-  if (!business || !business._id) throw new Error("Invalid credentials.");
-  const confirmPassword = await comparePassword(request.password, business.password);
+
+  const [business, admin] = await Promise.all([
+    businessRepository.findEmail(normalizedEmail),
+    businessRepository.adminFindEmail(normalizedEmail)
+  ]);
+
+  const user = business || admin;
+  if (!user || !user._id) throw new Error("Invalid credentials.");
+  const confirmPassword = await comparePassword(request.password, user.password);
   if (!confirmPassword) throw new Error("Invalid credentials.");
-  if (!business.isVerified) throw new Error("Email not verified. Please verify your email to continue.");
-  const wallet = await walletRepository.findByBusinessId(business._id.toString());
-  const payload: TokenPayload = { id: String(business._id) };
+  if (!user.isVerified) throw new Error("Email not verified. Please verify your email to continue.");
+  const wallet = await walletRepository.findByBusinessId(user._id.toString());
+  const payload: TokenPayload = { id: String(user._id) };
   const accessToken = generateAccessToken(payload);
   const refreshToken = generateRefreshToken(payload);
   logger.info(`Login successful for ${normalizedEmail}`);
@@ -164,13 +193,13 @@ export const login = async (request: ILoginInterface) => {
     accessToken,
     refreshToken,
     data: {
-      id: business._id,
-      name: business.name,
-      email: business.email,
-      phone_number: business.phone_number,
-      address: business.address,
-      isVerified: business.isVerified,
-      role: business.role,
+      id: user._id,
+      name: user.name,
+      email: user.email,
+      phone_number: user.role === 'business' ? user.phone_number : null,
+      address: user.role === 'business' ? user.address : null,
+      isVerified: user.isVerified,
+      role: user.role,
     },
     wallet
   };

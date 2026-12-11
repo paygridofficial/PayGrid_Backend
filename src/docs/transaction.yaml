@@ -19,6 +19,8 @@ tags:
     description: Public order tracking for the customer, confirmed with a one-time code sent by email
   - name: Transactions
     description: List and view a business's transactions
+  - name: Delivery
+    description: Public delivery confirmation for the customer, releases the payment to the vendor
 
 paths:
   /transactions/links:
@@ -193,7 +195,7 @@ paths:
       tags:
         - Verify Payment
       summary: Process Kora webhook
-      description: Called by Kora, not by the frontend. The request must carry a valid `x-korapay-signature` header. Handles `charge.success` and `charge.failed`; other events are acknowledged and ignored.
+      description: Called by Kora, not by the frontend. The request must carry a valid `x-korapay-signature` header. Handles the payment events `charge.success` and `charge.failed`, and the payout events `transfer.success` and `transfer.failed`. Other events are acknowledged and ignored.
       parameters:
         - name: x-korapay-signature
           in: header
@@ -323,4 +325,582 @@ paths:
       tags:
         - Transactions
       summary: Get one transaction
-      description: Returns a single transaction that
+      description: Returns a single transaction that belongs to the logged-in business. The delivery code is never included.
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          description: Transaction id (MongoDB ObjectId)
+          schema:
+            type: string
+            example: 6b0e1320cdd2556aeb7381f4
+      responses:
+        '200':
+          description: Transaction retrieved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetOneTransactionResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Transaction not found, or the id is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /delivery/confirm:
+    post:
+      tags:
+        - Delivery
+      summary: Confirm delivery and release payment
+      description: |
+        Public route for the customer, no account needed. The customer sends the order reference (`PG-...`) and the 6 digit delivery code that was emailed after payment.
+
+        If both match a paid order, the order status changes to `released` and the order amount moves from the vendor's pending balance to the vendor's balance. This cannot be undone.
+
+        Only orders with status `paid`, `shipped` or `delivered` can be confirmed. Orders that are already released, under dispute or refunded are refused.
+
+        After 5 wrong attempts on the same order, further attempts are blocked for 1 hour.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmDeliveryRequest'
+            example:
+              reference: PG-8K2M4QX7TH
+              delivery_code: "482910"
+      responses:
+        '200':
+          description: Delivery confirmed and payment released to the vendor
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConfirmDeliveryResponse'
+        '400':
+          description: Empty or invalid body, or the reference or delivery code is wrong (the same message is used for both, on purpose)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                invalidCode:
+                  summary: Wrong reference or code
+                  value:
+                    status: false
+                    message: Invalid reference or delivery code.
+                invalidBody:
+                  summary: Missing fields
+                  value:
+                    status: false
+                    message: Delivery code must be at least 6 characters
+        '409':
+          description: The order cannot be confirmed in its current state
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                alreadyConfirmed:
+                  summary: Already confirmed
+                  value:
+                    status: false
+                    message: This delivery has already been confirmed.
+                disputed:
+                  summary: Order under dispute
+                  value:
+                    status: false
+                    message: This order is under dispute and cannot be confirmed.
+                notConfirmable:
+                  summary: Other status, such as refunded
+                  value:
+                    status: false
+                    message: This order cannot be confirmed.
+        '429':
+          description: Too many wrong delivery codes for this order. Try again after 1 hour.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                status: false
+                message: Too many wrong attempts. Please try again later.
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    LinkRefQuery:
+      name: ref
+      in: query
+      required: true
+      description: Payment link reference (format `PG-XXXXXXXXXX`)
+      schema:
+        type: string
+        example: PG-A1B2C3D4E5
+    VerifyReferenceQuery:
+      name: reference
+      in: query
+      required: true
+      description: Transaction reference to verify (same value as the link reference)
+      schema:
+        type: string
+        example: PG-A1B2C3D4E5
+
+  schemas:
+    PaymentLinkPicture:
+      type: object
+      properties:
+        url:
+          type: string
+          example: https://res.cloudinary.com/demo/image/upload/products/headphones.jpg
+        public_id:
+          type: string
+          example: paygrid/products/headphones_01
+
+    PaymentLinkItem:
+      type: object
+      properties:
+        name:
+          type: string
+          example: Wireless Headphones
+        description:
+          type: string
+          example: Noise-cancelling over-ear headphones
+        quantity:
+          type: integer
+          example: 1
+        unit_price:
+          type: number
+          example: 45000
+        pictures:
+          type: array
+          items:
+            $ref: '#/components/schemas/PaymentLinkPicture'
+
+    CreatePaymentLinkRequest:
+      type: object
+      required:
+        - name
+        - quantity
+        - unit_price
+        - pictures
+      properties:
+        name:
+          type: string
+          minLength: 2
+          maxLength: 120
+          example: Wireless Headphones
+        description:
+          type: string
+          maxLength: 1000
+          example: Noise-cancelling over-ear headphones
+        quantity:
+          type: integer
+          minimum: 1
+          maximum: 1000
+          example: 1
+        unit_price:
+          type: number
+          description: Price of one item in naira
+          example: 45000
+        pictures:
+          type: array
+          minItems: 1
+          maxItems: 3
+          description: 1 to 3 product images
+          items:
+            type: string
+            format: binary
+
+    CreatePaymentLinkResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Payment link created successfully.
+        data:
+          type: object
+          properties:
+            reference:
+              type: string
+              example: PG-A1B2C3D4E5
+            url:
+              type: string
+              example: https://paygrid/wireless-headphones?ref=PG-A1B2C3D4E5
+            expiresInSeconds:
+              type: integer
+              example: 1800
+
+    GetPaymentLinkResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        data:
+          type: object
+          properties:
+            reference:
+              type: string
+              example: PG-A1B2C3D4E5
+            item:
+              $ref: '#/components/schemas/PaymentLinkItem'
+            total_price:
+              type: number
+              example: 45000
+            businessName:
+              type: string
+              example: Acme Store
+            expiresInSeconds:
+              type: integer
+              example: 1740
+
+    PayLinkRequest:
+      type: object
+      required:
+        - name
+        - email
+        - phone_number
+      properties:
+        name:
+          type: string
+          minLength: 3
+          maxLength: 80
+          example: Jane Doe
+        email:
+          type: string
+          format: email
+          example: jane@example.com
+        phone_number:
+          type: string
+          description: Customer phone number
+          minLength: 10
+          maxLength: 15
+          example: "09123454345"
+
+    PayLinkResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Payment initialized successfully.
+        data:
+          type: object
+          properties:
+            reference:
+              type: string
+              example: PG-A1B2C3D4E5
+            checkout_url:
+              type: string
+              example: https://checkout.korapay.com/pay/abc123
+            paymentStatus:
+              type: string
+              enum: [pending, successful, failed]
+              example: pending
+
+    PaymentWebhookPayload:
+      type: object
+      required:
+        - event
+        - data
+      properties:
+        event:
+          type: string
+          enum: [charge.success, charge.failed]
+          example: charge.success
+        data:
+          type: object
+          required:
+            - reference
+          additionalProperties: true
+          properties:
+            reference:
+              type: string
+              example: PG-A1B2C3D4E5
+
+    WebhookResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Webhook processed successfully
+        correlationId:
+          type: string
+          example: req-123456
+
+    VerifyPaymentResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Payment verification completed.
+        data:
+          type: object
+          properties:
+            reference:
+              type: string
+              example: PG-A1B2C3D4E5
+            paymentStatus:
+              type: string
+              enum: [pending, successful, failed]
+              example: successful
+            amount:
+              type: number
+              example: 45000
+            currency:
+              type: string
+              example: NGN
+            paidAt:
+              type: string
+              format: date-time
+            failureReason:
+              type: string
+
+    TrackSendCodeRequest:
+      type: object
+      required:
+        - trackingId
+      properties:
+        trackingId:
+          type: string
+          description: The tracking ID the customer received by email after paying
+          example: TRK-83920475
+
+    TrackVerifyCodeRequest:
+      type: object
+      required:
+        - email
+        - otp
+      properties:
+        email:
+          type: string
+          format: email
+          description: The email the code was sent to
+          example: jane@example.com
+        otp:
+          type: string
+          description: The one-time code from the email
+          example: "482910"
+
+    TrackCodeSentResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: A verification code has been sent to your email.
+        data:
+          type: object
+          properties:
+            client_name:
+              type: string
+              example: Jane Doe
+            client_email:
+              type: string
+              format: email
+              example: jane@example.com
+
+    TrackOrderResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Email verified successfully.
+        data:
+          $ref: '#/components/schemas/TransactionRecord'
+
+    TransactionRecord:
+      type: object
+      properties:
+        _id:
+          type: string
+          example: 6b0e1320cdd2556aeb7381f4
+        businessId:
+          type: string
+          example: 6a1f0c2e9b3d4a5e6f708192
+        reference:
+          type: string
+          example: PG-A1B2C3D4E5
+        trackingId:
+          type: string
+          nullable: true
+          description: Created when the payment is confirmed
+          example: TRK-83920475
+        client_name:
+          type: string
+          example: Jane Doe
+        client_email:
+          type: string
+          format: email
+          example: jane@example.com
+        client_phone:
+          type: string
+          example: "09123454345"
+        amount:
+          type: number
+          example: 45000
+        currency:
+          type: string
+          example: NGN
+        item:
+          $ref: '#/components/schemas/PaymentLinkItem'
+        checkoutUrl:
+          type: string
+          example: https://checkout.korapay.com/pay/abc123
+        status:
+          type: string
+          description: Payment status
+          enum: [pending, successful, failed]
+          example: successful
+        transactionStatus:
+          type: string
+          description: Order status. Starts as awaiting_payment and becomes paid when the payment is confirmed.
+          enum: [awaiting_payment, paid, shipped, delivered, released, disputed, refunded]
+          example: paid
+        refundedAmount:
+          type: number
+          description: Naira refunded to the buyer after a dispute. Only present once a dispute has been resolved.
+          example: 20000
+        gatewayStatus:
+          type: string
+          example: success
+        failureReason:
+          type: string
+        paidAt:
+          type: string
+          format: date-time
+        emailNotificationStatus:
+          type: string
+          enum: [pending, sent, failed]
+          example: sent
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
+
+    PaginationMeta:
+      type: object
+      properties:
+        page:
+          type: integer
+          example: 1
+        limit:
+          type: integer
+          example: 20
+        offset:
+          type: integer
+          example: 0
+        total:
+          type: integer
+          example: 37
+        totalPages:
+          type: integer
+          example: 2
+        hasNextPage:
+          type: boolean
+          example: true
+        hasPreviousPage:
+          type: boolean
+          example: false
+
+    GetAllTransactionsResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        data:
+          type: array
+          items:
+            $ref: '#/components/schemas/TransactionRecord'
+        meta:
+          $ref: '#/components/schemas/PaginationMeta'
+
+    GetOneTransactionResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/TransactionRecord'
+
+    ConfirmDeliveryRequest:
+      type: object
+      required: [reference, delivery_code]
+      properties:
+        reference:
+          type: string
+          description: The order reference, the same `PG-...` reference used in the payment link. It is not case sensitive.
+          example: PG-8K2M4QX7TH
+        delivery_code:
+          type: string
+          minLength: 6
+          description: The delivery code emailed to the customer after payment
+          example: "482910"
+
+    ConfirmDeliveryResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Delivery confirmed. Payment has been released to the vendor.
+        data:
+          type: object
+          properties:
+            reference:
+              type: string
+              example: PG-8K2M4QX7TH
+            transactionStatus:
+              type: string
+              enum: [released]
+              example: released
+            amount:
+              type: number
+              description: Amount released to the vendor, in naira
+              example: 10000
+
+    ErrorResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: false
+        message:
+          type: string
+          example: Something went wrong.

@@ -72,6 +72,7 @@ const appSettings = {
     apiKey: normalizeEnvValue(process.env.CLOUDINARY_API_KEY),
     apiSecret: normalizeEnvValue(process.env.CLOUDINARY_API_SECRET),
     profileFolder: normalizeEnvValue(process.env.CLOUDINARY_PROFILE_FOLDER) || "lms/profiles",
+    logoUrl: process.env.LOGO_URL
   },
 };
 

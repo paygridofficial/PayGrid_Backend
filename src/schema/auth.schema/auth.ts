@@ -13,6 +13,17 @@ export const registerSchema = z.object({
     )
 });
 
+export const adminRegisterSchema = z.object({
+  name: z.string().min(3, "First name must be at least 3 characters"),
+  email: z.string().email("Enter a valid email"),
+  password: z.string()
+    .min(8, "New password must be at least 8 characters")
+    .regex(
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[A-Za-z\d]{8,}$/,
+      "Password must contain at least one uppercase letter, one lowercase letter, and one number"
+    )
+});
+
 export const resetPasswordSchema = z.object({
   email: z.string().email("Enter a valid email"),
   password: z.string()

@@ -1,6 +1,7 @@
 import { Types } from "mongoose";
 import businessModel from "../../models/auth.model/auth";
-import { IBusinessRegistrationInterface } from "../../interface/auth.interface/auth";
+import { IAdminRegistrationInterface, IBusinessRegistrationInterface } from "../../interface/auth.interface/auth";
+import adminModel from "../../models/auth.model/admin";
 
 class BusinessRepository {
   async findById(id: string): Promise<IBusinessRegistrationInterface | null> {
@@ -17,6 +18,11 @@ class BusinessRepository {
     return business ?? null;
   }
 
+  async adminFindEmail(email: string): Promise<IAdminRegistrationInterface | null> {
+    const admin = await adminModel.findOne({ email: email.toLowerCase() }).exec();
+    return admin ?? null;
+  }
+
   async findEmailOrPhone(email: string, phone: string): Promise<IBusinessRegistrationInterface | null> {
     const [Email, Phone] = await Promise.all([
       await businessModel.findOne({ email: email.toLowerCase() }).exec(),
@@ -29,7 +35,11 @@ class BusinessRepository {
 
   async create(payload: IBusinessRegistrationInterface) {
     const data = await businessModel.create(payload);
-    console.log("data:", data)
+    return data;
+  }
+
+  async createAdmin(payload: IAdminRegistrationInterface) {
+    const data = await adminModel.create(payload);
     return data;
   }
   

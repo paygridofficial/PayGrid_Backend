@@ -267,7 +267,7 @@ export class TransactionService {
   }
 
   async getOneByTrackingId(request: { trackingId: string }): Promise<{ client_name: string; client_email: string }> {
-    const transaction = await transactionRepository.findTrackingId(request.trackingId);
+    const transaction = await transactionRepository.findTrackingId(request.trackingId.toUpperCase());
     if (!transaction) throw statusError("Transaction not found.", 404);
     const cacheKey = `${appSettings.cashedKey}${transaction.client_email}`;
     const otp = await generateOtp();

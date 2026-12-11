@@ -1,5 +1,18 @@
 import { Types } from "mongoose";
 
+export interface IAdminRegistrationInterface {
+  _id?: Types.ObjectId | string;
+  name: string;
+  email: string;
+  password: string;
+  role?: string;
+  phone_number?: string;
+  address?: string;
+  isVerified?: boolean;
+  createdAt?: Date;
+  updatedAt?: Date;
+}
+
 export interface IBusinessRegistrationInterface {
   _id?: Types.ObjectId | string;
   name: string;

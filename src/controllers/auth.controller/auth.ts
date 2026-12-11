@@ -1,9 +1,9 @@
 import { type Request, type Response, type NextFunction } from "express";
-import { IBusinessRegistrationInterface, IForgetPasswordInterface, IGetAccountInterface, ILoginInterface, IResetPasswordInterface, IUpdatePasswordInterface, IUpdateProfilePictureInterface, IVerifyOtpInterface } from "../../interface/auth.interface/auth";
-import { forgetPasswordSchema, loginSchema, profilePictureSchema, registerSchema, resetPasswordSchema, updatePasswordSchema, verifyOtpSchema } from "../../schema/auth.schema/auth";
+import { IAdminRegistrationInterface, IBusinessRegistrationInterface, IForgetPasswordInterface, IGetAccountInterface, ILoginInterface, IResetPasswordInterface, IUpdatePasswordInterface, IUpdateProfilePictureInterface, IVerifyOtpInterface } from "../../interface/auth.interface/auth";
+import { adminRegisterSchema, forgetPasswordSchema, loginSchema, profilePictureSchema, registerSchema, resetPasswordSchema, updatePasswordSchema, verifyOtpSchema } from "../../schema/auth.schema/auth";
 import logger from "../../utils/logger";
 import { validate } from "../../middlewares/validation";
-import { registerBusiness, forgetPassword, verifyEmail, resetPassword, login, getOne, getAll, updatePassword, updateProfilePicture, resendOtp } from "../../services/auth.service/auth";
+import { registerBusiness, forgetPassword, verifyEmail, resetPassword, login, getOne, getAll, updatePassword, updateProfilePicture, resendOtp, registerAdmin } from "../../services/auth.service/auth";
 import { getParamString } from "../../helper/params";
 import { clearAuthCookies, setAuthCookies } from "../../utils/cookies";
 import { generateAccessToken, verifyToken } from "../../utils/token";
@@ -20,6 +20,25 @@ export const registerHandler = async (req: Request, res: Response, next: NextFun
     return res.status(201).json({
       status: true,
       message: "Business registered successfully. Proceed to verify email.",
+    });
+  } catch (error) {
+    console.log("error:", error);
+    logger.error('Error occurred while registering business:', error);
+    next(error);
+  }
+};
+
+
+export const adminRegisterHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const requestBody = req.body;
+    if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
+    const validateRequestData = validate(requestBody, adminRegisterSchema);
+    await registerAdmin(validateRequestData as IAdminRegistrationInterface);
+
+    return res.status(201).json({
+      status: true,
+      message: "Admin account registered successfully.",
     });
   } catch (error) {
     console.log("error:", error);
