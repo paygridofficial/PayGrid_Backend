@@ -109,8 +109,8 @@ export class PayoutService {
           currency: "NGN",
           narration,
           bank_account: {
-            bank: kyc.bank.bank_code,
-            account: kyc.bank.account_number,
+            account: kyc.bank.bank_name ? '0000000000' : '',
+            bank: kyc.bank.bank_code ? '033' : '',
           },
           customer: {
             name: `${kyc.firstname} ${kyc.lastname}`.trim(),
