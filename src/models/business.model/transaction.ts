@@ -9,7 +9,7 @@ const transactionSchema = new Schema<ITransactionInterface>({
   amount: { type: Number, required: true, min: 1 },
   duration: { type: Number, required: true, min: 1, max: 14 },
   courrier_name: { type: String, index: true, default: '' },
-  courrier_phone: { type: String, required: true, trim: true, index: true, default: '' },
+  courrier_phone: { type: String, trim: true, index: true, default: '' },
   currency: { type: String, required: true, trim: true },
   reference: { type: String, required: true, unique: true, trim: true },
   delivery_code: { type: String, trim: true, uppercase: true },
