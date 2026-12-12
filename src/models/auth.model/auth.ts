@@ -27,7 +27,7 @@ const businessSchema = new Schema<IBusinessRegistrationInterface>({
   address: {
     type: String,
     trim: true,
-    default: ""
+    required: true
   },
   role: {
     type: String,
