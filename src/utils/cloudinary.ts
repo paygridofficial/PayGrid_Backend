@@ -2,9 +2,12 @@ import { v2 as cloudinary, type UploadApiResponse } from "cloudinary";
 import logger from "./logger";
 import appSettings from "../config/environment";
 
+export type CloudinaryResourceType = "image" | "video";
+
 export type UploadedImage = {
   url: string;
   public_id: string;
+  resource_type?: CloudinaryResourceType;
 };
 
 cloudinary.config({
@@ -26,32 +29,36 @@ const assertCloudinaryConfig = (): void => {
 
 export const uploadImageToCloudinary = (
   buffer: Buffer,
-  folder: string = appSettings.cloudinary.profileFolder
+  folder: string = appSettings.cloudinary.profileFolder,
+  resourceType: CloudinaryResourceType = "image"
 ): Promise<UploadedImage> => {
   assertCloudinaryConfig();
 
   return new Promise((resolve, reject) => {
     const stream = cloudinary.uploader.upload_stream(
-      { folder, resource_type: "image" },
+      { folder, resource_type: resourceType },
       (error, result?: UploadApiResponse) => {
         if (error || !result) {
           logger.error("Cloudinary upload failed.", error);
           return reject(error ?? new Error("Cloudinary upload failed."));
         }
-        resolve({ url: result.secure_url, public_id: result.public_id });
+        resolve({ url: result.secure_url, public_id: result.public_id, resource_type: resourceType });
       }
     );
     stream.end(buffer);
   });
 };
 
-export const deleteImageFromCloudinary = async (publicId: string): Promise<void> => {
+export const deleteImageFromCloudinary = async (
+  publicId: string,
+  resourceType: CloudinaryResourceType = "image"
+): Promise<void> => {
   assertCloudinaryConfig();
 
-  const result = await cloudinary.uploader.destroy(publicId, { resource_type: "image" });
+  const result = await cloudinary.uploader.destroy(publicId, { resource_type: resourceType });
 
   if (!["ok", "not found"].includes(result.result)) {
-    logger.error("Cloudinary image delete failed.", { result: result.result, publicId });
+    logger.error("Cloudinary asset delete failed.", { result: result.result, publicId, resourceType });
     throw new Error(`Cloudinary asset deletion failed: ${result.result}`);
   }
 };
@@ -64,11 +71,14 @@ export const uploadImagesToCloudinary = async (
 
   try {
     for (const file of files) {
-      uploaded.push(await uploadImageToCloudinary(file.buffer, folder));
+      const resourceType: CloudinaryResourceType = file.mimetype.startsWith("video/") ? "video" : "image";
+      uploaded.push(await uploadImageToCloudinary(file.buffer, folder, resourceType));
     }
     return uploaded;
   } catch (error) {
-    await Promise.allSettled(uploaded.map((img) => deleteImageFromCloudinary(img.public_id)));
+    await Promise.allSettled(
+      uploaded.map((img) => deleteImageFromCloudinary(img.public_id, img.resource_type ?? "image"))
+    );
     throw error;
   }
 };

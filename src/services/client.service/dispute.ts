@@ -1,3 +1,4 @@
+import { createHash, randomInt, timingSafeEqual } from "node:crypto";
 import { QueryFilter } from "mongoose";
 import {
   DISPUTABLE_ORDER_STATUSES,
@@ -7,6 +8,9 @@ import {
   IDisputeEvidence,
   IDisputeInterface,
   IDisputeRecord,
+  IDisputeReturn,
+  MAX_RETURN_CODE_ATTEMPTS,
+  ReturnCondition,
   isDisputableOrderStatus,
 } from "../../interface/client.interface/dispute";
 import { ITransactionInterface } from "../../interface/business.interface/transaction";
@@ -62,6 +66,29 @@ const sendSafely = async (label: string, reference: string, send: () => Promise<
 
 const urls = (items: IDisputeEvidence[] | undefined): string[] => (items ?? []).map((item) => item.url);
 
+const hashReturnCode = (disputeId: string, code: string): string =>
+  createHash("sha256").update(`${disputeId}:${code}`).digest("hex");
+
+const generateReturnCode = (): string => String(randomInt(0, 1_000_000)).padStart(6, "0");
+
+const toReturnView = (info: IDisputeReturn | undefined) =>
+  info
+    ? {
+      status: info.status,
+      requestReason: info.requestReason,
+      requestedAt: info.requestedAt,
+      courrier_name: info.courrier_name ?? null,
+      courrier_phone: info.courrier_phone ?? null,
+      waybill: info.waybill ?? null,
+      proof: urls(info.proof),
+      shippedAt: info.shippedAt ?? null,
+      receivedAt: info.receivedAt ?? null,
+      vendorCondition: info.vendorCondition ?? null,
+      vendorNote: info.vendorNote ?? null,
+      vendorEvidence: urls(info.vendorEvidence),
+    }
+    : null;
+
 const toBuyerView = (dispute: IDisputeRecord) => ({
   id: dispute._id.toString(),
   reference: dispute.reference,
@@ -72,6 +99,7 @@ const toBuyerView = (dispute: IDisputeRecord) => ({
   respondBy: dispute.respondBy,
   createdAt: dispute.createdAt,
   resolution: dispute.resolution ?? null,
+  return: toReturnView(dispute.returnDetails),
 });
 
 const toView = (dispute: IDisputeRecord, includeAdminFields = false) => ({
@@ -91,6 +119,7 @@ const toView = (dispute: IDisputeRecord, includeAdminFields = false) => ({
     : null,
   respondBy: dispute.respondBy,
   resolution: dispute.resolution ?? null,
+  return: toReturnView(dispute.returnDetails),
   createdAt: dispute.createdAt,
   ...(includeAdminFields ? { phone: dispute.phone, events: dispute.events } : {}),
 });
@@ -202,6 +231,127 @@ export class DisputeService {
     return toView(updated);
   }
 
+  async lookup(input: { reference: string; email: string }) {
+    const reference = input.reference.trim().toUpperCase();
+    const email = input.email.trim().toLowerCase();
+
+    const transaction = await transactionRepository.findReference(reference);
+    if (!transaction || transaction.client_email !== email) throw disputeError("Order not found.", 404);
+
+    const dispute = await disputeRepository.findByReference(reference);
+    if (!dispute) throw disputeError("There is no dispute for this order.", 404);
+
+    return toBuyerView(dispute);
+  }
+
+  async requireReturn(id: string, reason: string) {
+    const dispute = await disputeRepository.findById(id);
+    if (!dispute) throw disputeError("Dispute not found.", 404);
+
+    if (dispute.status !== "awaiting_vendor" && dispute.status !== "under_review") {
+      throw disputeError("A return can only be requested while the dispute is open and no return has started.", 409);
+    }
+
+    if (dispute.status === "awaiting_vendor" && new Date(dispute.respondBy).getTime() > Date.now()) {
+      throw disputeError(`The vendor can still respond until ${new Date(dispute.respondBy).toISOString()}.`, 409);
+    }
+
+    const updated = await disputeRepository.requireReturn(id, reason, new Date());
+    if (!updated) throw disputeError("A return can no longer be requested for this dispute.", 409);
+
+    logger.info("Return requested for dispute.", { disputeId: id, reference: dispute.reference });
+    return toView(updated, true);
+  }
+
+  async shipReturn(input: {
+    reference: string;
+    email: string;
+    courrier_name: string;
+    courrier_phone: string;
+    waybill: string;
+    evidence: IDisputeEvidence[];
+  }) {
+    const reference = input.reference.trim().toUpperCase();
+    const email = input.email.trim().toLowerCase();
+
+    const transaction = await transactionRepository.findReference(reference);
+    if (!transaction || transaction.client_email !== email) throw disputeError("Order not found.", 404);
+
+    const dispute = await disputeRepository.findByReference(reference);
+    if (!dispute) throw disputeError("There is no dispute for this order.", 404);
+
+    if (dispute.status === "return_in_transit") {
+      throw disputeError("You have already sent in the return details for this order.", 409);
+    }
+    if (dispute.status !== "return_requested") {
+      throw disputeError("No return has been requested for this order.", 409);
+    }
+
+    if (input.evidence.length === 0) {
+      throw disputeError("Add at least one photo or video, such as the courier receipt or the item being packed.", 400);
+    }
+
+    const disputeId = dispute._id.toString();
+    const code = generateReturnCode();
+
+    const updated = await disputeRepository.submitReturn(
+      disputeId,
+      {
+        courrier_name: input.courrier_name,
+        courrier_phone: formatPhone(input.courrier_phone),
+        waybill: input.waybill,
+        proof: input.evidence,
+        codeHash: hashReturnCode(disputeId, code),
+      },
+      new Date()
+    );
+    if (!updated) throw disputeError("No return has been requested for this order.", 409);
+
+    logger.info("Return shipped by buyer.", { disputeId, reference });
+    return { dispute: toBuyerView(updated), returnCode: code };
+  }
+
+  async receiveReturn(
+    id: string,
+    businessId: string,
+    input: { code: string; condition: ReturnCondition; note?: string; evidence: IDisputeEvidence[] }
+  ) {
+    const existing = await disputeRepository.findOneForBusiness(id, businessId);
+    if (!existing) throw disputeError("Dispute not found.", 404);
+
+    if (existing.status !== "return_in_transit") {
+      throw disputeError("There is no returned item waiting to be confirmed for this dispute.", 409);
+    }
+
+    if (input.condition === "problem" && input.evidence.length === 0) {
+      throw disputeError("Add at least one photo or video showing the problem with the item.", 400);
+    }
+
+    const attempted = await disputeRepository.bumpReturnAttempt(id, businessId, MAX_RETURN_CODE_ATTEMPTS);
+    if (!attempted) {
+      throw disputeError("Too many wrong codes. Please contact PayGrid support.", 429);
+    }
+
+    const storedHash = attempted.returnDetails?.codeHash ?? "";
+    const givenHash = hashReturnCode(id, input.code);
+    const matches =
+      storedHash.length === givenHash.length &&
+      timingSafeEqual(Buffer.from(storedHash), Buffer.from(givenHash));
+
+    if (!matches) throw disputeError("The return code is incorrect.", 400);
+
+    const completed = await disputeRepository.completeReturn(
+      id,
+      businessId,
+      { condition: input.condition, note: input.note, evidence: input.evidence },
+      new Date()
+    );
+    if (!completed) throw disputeError("There is no returned item waiting to be confirmed for this dispute.", 409);
+
+    logger.info("Return confirmed by vendor.", { disputeId: id, businessId, condition: input.condition });
+    return toView(completed);
+  }
+
   async resolve(id: string, input: { outcome: DisputeOutcome; refundAmount?: number; reason: string }) {
     const dispute = await disputeRepository.findById(id);
     if (!dispute) throw disputeError("Dispute not found.", 404);
@@ -209,6 +359,14 @@ export class DisputeService {
 
     if (dispute.status === "awaiting_vendor" && new Date(dispute.respondBy).getTime() > Date.now()) {
       throw disputeError(`The vendor can still respond until ${new Date(dispute.respondBy).toISOString()}.`, 409);
+    }
+
+    const returnStatus = dispute.returnDetails?.status;
+    if (input.outcome !== "release" && (returnStatus === "requested" || returnStatus === "in_transit")) {
+      throw disputeError(
+        "The item has not been returned yet. A refund can only be made after the vendor confirms the return.",
+        409
+      );
     }
 
     const transaction = await transactionRepository.findById(dispute.transactionId.toString());

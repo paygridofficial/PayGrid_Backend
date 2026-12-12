@@ -1,7 +1,14 @@
 import { Router } from "express";
 import * as dispute from "../../controllers/client.controller/dispute";
 import authenticate, { authorize } from "../../middlewares/authenticate";
-import { disputeEvidenceUpload, MAX_EVIDENCE_FILES, verifyEvidenceImages } from "../../middlewares/fileUpload";
+import {
+  disputeEvidenceUpload,
+  MAX_EVIDENCE_FILES,
+  verifyEvidenceImages,
+  returnEvidenceUpload,
+  MAX_RETURN_FILES,
+  verifyReturnEvidence,
+} from "../../middlewares/fileUpload";
 
 const disputeRoutes = (): Router => {
   const router = Router();
@@ -10,6 +17,13 @@ const disputeRoutes = (): Router => {
     disputeEvidenceUpload.array("photos", MAX_EVIDENCE_FILES),
     verifyEvidenceImages,
     dispute.createDisputeHandler
+  );
+  router.post("/disputes/lookup", dispute.lookupDisputeHandler);
+  router.post(
+    "/disputes/return",
+    returnEvidenceUpload.array("photos", MAX_RETURN_FILES),
+    verifyReturnEvidence,
+    dispute.shipReturnHandler
   );
   router.get("/disputes", authenticate, dispute.getAllDisputesHandler);
   router.get("/disputes/:id", authenticate, dispute.getOneDisputeHandler);
@@ -20,8 +34,16 @@ const disputeRoutes = (): Router => {
     verifyEvidenceImages,
     dispute.replyDisputeHandler
   );
+  router.post(
+    "/disputes/:id/return/receive",
+    authenticate,
+    returnEvidenceUpload.array("photos", MAX_RETURN_FILES),
+    verifyReturnEvidence,
+    dispute.receiveReturnHandler
+  );
   router.get("/admin/disputes", authenticate, authorize("admin"), dispute.getAllDisputesAdminHandler);
   router.get("/admin/disputes/:id", authenticate, authorize("admin"), dispute.getOneDisputeAdminHandler);
+  router.patch("/admin/disputes/:id/require-return", authenticate, authorize("admin"), dispute.requireReturnHandler);
   router.patch("/admin/disputes/:id/resolve", authenticate, authorize("admin"), dispute.resolveDisputeHandler);
   return router;
 };

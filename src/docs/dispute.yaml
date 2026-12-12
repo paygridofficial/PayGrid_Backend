@@ -4,6 +4,7 @@ info:
   version: 1.0.0
   description: |
     A buyer pays through a PayGrid link and the vendor is not paid out right away. If something goes wrong, the buyer raises a dispute, the vendor replies, and PayGrid makes the final decision (release, refund or split).
+    If the admin decides the item must come back first, the dispute goes through a return stage: the buyer ships the item back with proof and a return code, the vendor confirms receipt with that code, and only then can the admin decide the refund. Nothing is refunded automatically. The admin always starts the refund.
     Amounts are in naira. For a refund or a split, the refund is sent to the buyer through Kora. For a split, the vendor's share also moves from pending balance to withdrawable balance.
 
 servers:
@@ -97,6 +98,82 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /disputes/lookup:
+    post:
+      tags:
+        - Buyer Disputes
+      summary: Check the status of my dispute
+      description: |
+        Public route. The buyer is identified by the order reference and the email used to pay.
+        Use it to see the dispute status and whether a return has been requested.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LookupDisputeRequest'
+      responses:
+        '200':
+          description: Dispute found
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LookupDisputeResponse'
+        '400':
+          description: Invalid fields
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Order not found, the email does not match, or there is no dispute for the order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /disputes/return:
+    post:
+      tags:
+        - Buyer Disputes
+      summary: Send the return details (buyer)
+      description: |
+        Public route. Allowed only after the admin has requested a return (dispute status return_requested).
+        The buyer gives the courier name and phone, the waybill number and at least one photo or video (courier receipt, the item being packed). Up to 5 files, 20 MB each. Images: JPG, PNG, WebP. Videos: MP4, MOV, WebM.
+        The dispute becomes return_in_transit and a 6-digit return code is created. The code is returned here once and never shown again. The buyer gives it to the courier so it reaches the vendor with the item.
+        Safe to repeat? No. A second submit returns 409 because the details were already sent.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ShipReturnRequest'
+      responses:
+        '200':
+          description: Return details saved
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShipReturnResponse'
+        '400':
+          description: Invalid fields, no photo or video, too many files, a file over 20 MB, or a file that is not a valid image or video
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Order not found, the email does not match, or there is no dispute for the order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: No return has been requested for this order, or the return details were already sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /disputes/{id}:
     get:
       tags:
@@ -178,6 +255,65 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /disputes/{id}/return/receive:
+    post:
+      tags:
+        - Vendor Disputes
+      summary: Confirm the returned item (vendor)
+      description: |
+        The vendor enters the 6-digit return code that came with the parcel and says what condition the item is in.
+        Allowed only while the dispute is return_in_transit.
+        as_expected: the dispute becomes return_received. The admin can now decide the refund.
+        problem: the dispute becomes return_rejected and at least one photo or video is required. The admin reviews both sides.
+        After 5 wrong codes the dispute is locked and the vendor must contact PayGrid.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DisputeId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/ReceiveReturnRequest'
+      responses:
+        '200':
+          description: Return confirmed or reported
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetOneDisputeResponse'
+        '400':
+          description: Invalid fields, wrong return code, a problem report without a photo or video, or an invalid file
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Dispute not found, or the id is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: There is no returned item waiting to be confirmed for this dispute
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Too many wrong codes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /admin/disputes:
     get:
       tags:
@@ -248,6 +384,66 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
 
+  /admin/disputes/{id}/require-return:
+    patch:
+      tags:
+        - Admin Disputes
+      summary: Require the item to be returned (admin)
+      description: |
+        PayGrid asks the buyer to send the item back before any refund is decided. No money moves.
+        Allowed while the dispute is under_review, or awaiting_vendor after respondBy has passed.
+        The dispute becomes return_requested. Then the buyer sends the return details, the vendor confirms with the return code, and the admin decides with the resolve endpoint.
+        Until the item is confirmed back, resolve only accepts release. refund and split are blocked.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DisputeId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RequireReturnRequest'
+            example:
+              reason: The buyer reports the wrong model. Please return it so the vendor can check.
+      responses:
+        '200':
+          description: Return requested
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetOneDisputeResponse'
+        '400':
+          description: Empty or invalid body
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Missing or invalid Bearer token
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '403':
+          description: The logged-in account does not have the admin role
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Dispute not found, or the id is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: The dispute is not open, a return was already started, or the vendor can still respond
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
   /admin/disputes/{id}/resolve:
     patch:
       tags:
@@ -258,6 +454,8 @@ paths:
         release: the vendor wins. The order becomes released.
         refund: the buyer wins. The order becomes refunded and the buyer is refunded the full order amount through Kora.
         split: the order becomes released. refundAmount is sent to the buyer through Kora and the rest moves to the vendor's withdrawable balance. refundAmount is required and must be more than 0 and less than the order amount.
+        If a return was requested, refund and split are blocked until the vendor has confirmed the return (status return_received or return_rejected). release is always allowed.
+        The refund is never automatic. It happens only when the admin calls this endpoint.
         For refund and split, the refund is requested from Kora first. If Kora rejects it, the dispute stays open and nothing changes, so the admin can try again.
         The buyer and the vendor are both emailed.
       security:
@@ -306,7 +504,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '409':
-          description: Already resolved, the vendor can still respond, or the order is no longer in dispute
+          description: Already resolved, the vendor can still respond, the item has not been returned yet, or the order is no longer in dispute
           content:
             application/json:
               schema:
@@ -365,7 +563,7 @@ components:
       description: Filter by dispute status. If omitted, or not one of the listed values, all disputes are returned.
       schema:
         type: string
-        enum: [awaiting_vendor, under_review, resolved]
+        enum: [awaiting_vendor, under_review, return_requested, return_in_transit, return_received, return_rejected, resolved]
         example: awaiting_vendor
     SortBy:
       name: sortBy
@@ -469,6 +667,174 @@ components:
           description: Written reason. It is included in the emails.
           example: The item arrived but one part was missing. Partial refund agreed.
 
+    LookupDisputeRequest:
+      type: object
+      required:
+        - reference
+        - email
+      properties:
+        reference:
+          type: string
+          example: PG-A1B2C3D4E5
+        email:
+          type: string
+          format: email
+          example: jane@example.com
+
+    RequireReturnRequest:
+      type: object
+      required:
+        - reason
+      properties:
+        reason:
+          type: string
+          minLength: 5
+          maxLength: 1000
+          description: Why the item must come back. The buyer and the vendor can see it.
+          example: The buyer reports the wrong model. Please return it so the vendor can check.
+
+    ShipReturnRequest:
+      type: object
+      required:
+        - reference
+        - email
+        - courrier_name
+        - courrier_phone
+        - waybill
+        - photos
+      properties:
+        reference:
+          type: string
+          example: PG-A1B2C3D4E5
+        email:
+          type: string
+          format: email
+          example: jane@example.com
+        courrier_name:
+          type: string
+          example: GIG Logistics
+        courrier_phone:
+          type: string
+          minLength: 10
+          maxLength: 20
+          example: "08012345678"
+        waybill:
+          type: string
+          description: Waybill or tracking number from the courier
+          example: GIG-2938475
+        photos:
+          type: array
+          minItems: 1
+          maxItems: 5
+          description: At least 1 file, up to 5. Courier receipt, the item being packed. Images (JPG, PNG, WebP) or videos (MP4, MOV, WebM), 20 MB each.
+          items:
+            type: string
+            format: binary
+
+    ReceiveReturnRequest:
+      type: object
+      required:
+        - code
+        - condition
+      properties:
+        code:
+          type: string
+          description: The 6-digit return code that came with the parcel
+          example: "482910"
+        condition:
+          type: string
+          enum: [as_expected, problem]
+          example: as_expected
+        note:
+          type: string
+          maxLength: 1000
+          example: Item received in the same condition it was sent.
+        photos:
+          type: array
+          maxItems: 5
+          description: Required when condition is problem. Images (JPG, PNG, WebP) or videos (MP4, MOV, WebM), 20 MB each.
+          items:
+            type: string
+            format: binary
+
+    ReturnDetails:
+      type: object
+      nullable: true
+      description: Present only when a return was requested
+      properties:
+        status:
+          type: string
+          enum: [requested, in_transit, received, rejected]
+          example: in_transit
+        requestReason:
+          type: string
+          example: The buyer reports the wrong model. Please return it so the vendor can check.
+        requestedAt:
+          type: string
+          format: date-time
+        courrier_name:
+          type: string
+          nullable: true
+          example: GIG Logistics
+        courrier_phone:
+          type: string
+          nullable: true
+          example: "08012345678"
+        waybill:
+          type: string
+          nullable: true
+          example: GIG-2938475
+        proof:
+          type: array
+          description: Buyer's photos and videos
+          items:
+            type: string
+        shippedAt:
+          type: string
+          format: date-time
+          nullable: true
+        receivedAt:
+          type: string
+          format: date-time
+          nullable: true
+        vendorCondition:
+          type: string
+          enum: [as_expected, problem]
+          nullable: true
+        vendorNote:
+          type: string
+          nullable: true
+        vendorEvidence:
+          type: array
+          description: Vendor's photos and videos
+          items:
+            type: string
+
+    ShipReturnResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        message:
+          type: string
+          example: Return details saved. Give the return code to the courier so it reaches the vendor with the item.
+        data:
+          $ref: '#/components/schemas/BuyerDispute'
+        returnCode:
+          type: string
+          description: 6-digit code. Shown only this once.
+          example: "482910"
+
+    LookupDisputeResponse:
+      type: object
+      properties:
+        status:
+          type: boolean
+          example: true
+        data:
+          $ref: '#/components/schemas/BuyerDispute'
+
     VendorResponse:
       type: object
       nullable: true
@@ -514,7 +880,7 @@ components:
       properties:
         type:
           type: string
-          enum: [raised, vendor_replied, resolved]
+          enum: [raised, vendor_replied, resolved, return_requested, return_shipped, return_received, return_rejected]
           example: raised
         at:
           type: string
@@ -577,7 +943,7 @@ components:
           example: PG-A1B2C3D4E5
         status:
           type: string
-          enum: [awaiting_vendor, under_review, resolved]
+          enum: [awaiting_vendor, under_review, return_requested, return_in_transit, return_received, return_rejected, resolved]
           example: awaiting_vendor
         reason:
           type: string
@@ -599,6 +965,8 @@ components:
           format: date-time
         resolution:
           $ref: '#/components/schemas/Resolution'
+        return:
+          $ref: '#/components/schemas/ReturnDetails'
 
     Dispute:
       type: object
@@ -614,7 +982,7 @@ components:
           $ref: '#/components/schemas/DisputeOrder'
         status:
           type: string
-          enum: [awaiting_vendor, under_review, resolved]
+          enum: [awaiting_vendor, under_review, return_requested, return_in_transit, return_received, return_rejected, resolved]
           example: under_review
         reason:
           type: string
@@ -634,6 +1002,8 @@ components:
           format: date-time
         resolution:
           $ref: '#/components/schemas/Resolution'
+        return:
+          $ref: '#/components/schemas/ReturnDetails'
         createdAt:
           type: string
           format: date-time

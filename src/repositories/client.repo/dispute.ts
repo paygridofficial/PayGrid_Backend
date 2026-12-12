@@ -6,6 +6,7 @@ import {
   IDisputeRecord,
   IDisputeResolution,
   OPEN_DISPUTE_STATUSES,
+  ReturnCondition,
 } from "../../interface/client.interface/dispute";
 
 const VENDOR_ORDER_FIELDS = "reference trackingId amount currency client_name client_email item transactionStatus";
@@ -112,7 +113,129 @@ class DisputeRepository {
           $set: { status: "resolved", resolution },
           $push: { events: { type: "resolved", at: resolution.resolvedAt, by: "admin" } },
         },
-        { new: true, session }
+        { returnDocument: "after", session }
+      )
+      .select("-phone")
+      .lean<IDisputeRecord>()
+      .exec();
+
+    return dispute ?? null;
+  }
+
+  async requireReturn(id: string, reason: string, now: Date): Promise<IDisputeRecord | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+
+    const dispute = await disputeModel
+      .findOneAndUpdate(
+        { _id: id, status: { $in: ["awaiting_vendor", "under_review"] } },
+        {
+          $set: {
+            status: "return_requested",
+            returnDetails: { status: "requested", requestReason: reason, requestedAt: now },
+          },
+          $push: { events: { type: "return_requested", at: now, by: "admin" } },
+        },
+        { returnDocument: "after" }
+      )
+      .select("-phone")
+      .lean<IDisputeRecord>()
+      .exec();
+
+    return dispute ?? null;
+  }
+
+  async submitReturn(
+    id: string,
+    data: {
+      courrier_name: string;
+      courrier_phone: string;
+      waybill: string;
+      proof: IDisputeEvidence[];
+      codeHash: string;
+    },
+    now: Date
+  ): Promise<IDisputeRecord | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+
+    const dispute = await disputeModel
+      .findOneAndUpdate(
+        { _id: id, status: "return_requested" },
+        {
+          $set: {
+            status: "return_in_transit",
+            "returnDetails.status": "in_transit",
+            "returnDetails.courrier_name": data.courrier_name,
+            "returnDetails.courrier_phone": data.courrier_phone,
+            "returnDetails.waybill": data.waybill,
+            "returnDetails.proof": data.proof,
+            "returnDetails.codeHash": data.codeHash,
+            "returnDetails.codeAttempts": 0,
+            "returnDetails.shippedAt": now,
+          },
+          $push: { events: { type: "return_shipped", at: now, by: "buyer" } },
+        },
+        { returnDocument: "after" }
+      )
+      .select("-phone")
+      .lean<IDisputeRecord>()
+      .exec();
+
+    return dispute ?? null;
+  }
+
+  async bumpReturnAttempt(id: string, businessId: string, maxAttempts: number): Promise<IDisputeRecord | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+
+    const dispute = await disputeModel
+      .findOneAndUpdate(
+        {
+          _id: id,
+          businessId,
+          status: "return_in_transit",
+          "returnDetails.codeAttempts": { $lt: maxAttempts },
+        },
+        { $inc: { "returnDetails.codeAttempts": 1 } },
+        { returnDocument: "after" }
+      )
+      .select("-phone")
+      .lean<IDisputeRecord>()
+      .exec();
+
+    return dispute ?? null;
+  }
+
+  async completeReturn(
+    id: string,
+    businessId: string,
+    data: { condition: ReturnCondition; note?: string; evidence: IDisputeEvidence[] },
+    now: Date
+  ): Promise<IDisputeRecord | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+
+    const received = data.condition === "as_expected";
+
+    const dispute = await disputeModel
+      .findOneAndUpdate(
+        { _id: id, businessId, status: "return_in_transit" },
+        {
+          $set: {
+            status: received ? "return_received" : "return_rejected",
+            "returnDetails.status": received ? "received" : "rejected",
+            "returnDetails.receivedAt": now,
+            "returnDetails.vendorCondition": data.condition,
+            "returnDetails.vendorNote": data.note ?? "",
+            "returnDetails.vendorEvidence": data.evidence,
+          },
+          $push: {
+            events: {
+              type: received ? "return_received" : "return_rejected",
+              at: now,
+              by: "vendor",
+              actorId: businessId,
+            },
+          },
+        },
+        { returnDocument: "after" }
       )
       .select("-phone")
       .lean<IDisputeRecord>()

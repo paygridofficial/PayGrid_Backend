@@ -107,6 +107,56 @@ const hasImageSignature = (buffer: Buffer): boolean => {
   return isJpeg || isPng || isWebp;
 };
 
+export const MAX_RETURN_FILES = 5;
+const MAX_RETURN_FILE_BYTES = 20 * 1024 * 1024;
+const RETURN_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
+const RETURN_VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
+const RETURN_ALLOWED_TYPES = new Set([...RETURN_IMAGE_TYPES, ...RETURN_VIDEO_TYPES]);
+
+export const returnEvidenceUpload = multer({
+  storage: multer.memoryStorage(),
+  limits: { fileSize: MAX_RETURN_FILE_BYTES, files: MAX_RETURN_FILES },
+  fileFilter: (_req, file, cb) => {
+    if (RETURN_ALLOWED_TYPES.has(file.mimetype)) {
+      cb(null, true);
+      return;
+    }
+    cb(badRequest("Only JPG, PNG or WebP images, or MP4, MOV or WebM videos are allowed."));
+  },
+});
+
+const hasVideoSignature = (buffer: Buffer): boolean => {
+  const isMp4OrMov = buffer.length > 12 && buffer.subarray(4, 8).toString("ascii") === "ftyp";
+
+  const isWebm =
+    buffer.length > 4 &&
+    buffer[0] === 0x1a &&
+    buffer[1] === 0x45 &&
+    buffer[2] === 0xdf &&
+    buffer[3] === 0xa3;
+
+  return isMp4OrMov || isWebm;
+};
+
+export const verifyReturnEvidence = (
+  req: Request,
+  _res: Response,
+  next: NextFunction
+): void => {
+  const files = Array.isArray(req.files) ? req.files : [];
+
+  const invalid = files.some((file) =>
+    file.mimetype.startsWith("video/") ? !hasVideoSignature(file.buffer) : !hasImageSignature(file.buffer)
+  );
+
+  if (invalid) {
+    next(badRequest("One or more files are not valid images (JPG, PNG, WebP) or videos (MP4, MOV, WebM)."));
+    return;
+  }
+
+  next();
+};
+
 export const verifyEvidenceImages = (
   req: Request,
   _res: Response,
