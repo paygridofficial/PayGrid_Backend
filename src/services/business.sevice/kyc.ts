@@ -37,7 +37,10 @@ export const uploadKyc = async (request: IIdentityInterface) => {
   };
 
   await kycRepository.create(payload);
-  await walletRepository.updateByBusinessId(request.businessId, { kycStatus: verified })
+  const wallet = await walletRepository.updateByBusinessId(request.businessId, { kycStatus: verified })
   logger.info("Kyc uploaded successfully");
-  return "Kyc uploaded successfully";
+  return {
+    message: "Kyc uploaded successfully",
+    wallet
+  };
 };
