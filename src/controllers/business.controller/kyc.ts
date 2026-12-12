@@ -23,7 +23,7 @@ export const kycHandler = async (req: Request, res: Response, next: NextFunction
     return res.status(200).json({
       status: true,
       message: result.message,
-      data: { first_name: result.first_name, last_name: result.last_name },
+      data: result,
     });
   } catch (error) {
     console.log("error:", error);

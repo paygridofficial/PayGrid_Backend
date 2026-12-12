@@ -67,5 +67,7 @@ export const uploadKyc = async (request: {
     message: "Kyc uploaded successfully",
     first_name: firstname,
     last_name: lastname,
+    bank,
+    wallet
   };
 };
