@@ -67,5 +67,41 @@ export const uploadKyc = async (request: {
     message: "Kyc uploaded successfully",
     first_name: firstname,
     last_name: lastname,
+    bank,
+    wallet
+  };
+};
+
+export const getBankName = async (request: {
+  businessId: string;
+  bank: {
+    account_number: string;
+    bank_code: string;
+  };
+}) => {
+  if (!request.businessId) throw statusError("Business id is required.", 400);
+  const business = await businessRepository.findById(request.businessId.toString());
+  if (!business) throw statusError("Business account not found.", 404);
+
+  const bankResult = await handleBankResolve({
+    bank_code: request.bank.bank_code,
+    account_number: request.bank.account_number,
+  });
+  
+  if (bankResult.status !== true || !bankResult.data) {
+    throw statusError(bankResult.message || "The bank account could not be verified.", 400);
+  }
+
+  const bank = {
+    bank_name: bankResult.data.bank_name,
+    bank_code: bankResult.data.bank_code,
+    account_number: bankResult.data.account_number,
+    account_name: bankResult.data.account_name,
+  };
+
+  logger.info("Bank details fetched successfully");
+  return {
+    message: "Bank details fetched successfully",
+    bank
   };
 };

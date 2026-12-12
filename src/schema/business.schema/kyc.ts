@@ -12,3 +12,10 @@ export const kycSchema = z.object({
     bank_code: z.string().trim().regex(/^\d+$/, "Bank code must contain digits only"),
   }),
 });
+
+export const getBankNameSchema = z.object({
+  bank: z.object({
+    account_number: z.string().trim().regex(/^\d{10}$/, "Account number must be 10 digits"),
+    bank_code: z.string().trim().regex(/^\d+$/, "Bank code must contain digits only"),
+  }),
+});
