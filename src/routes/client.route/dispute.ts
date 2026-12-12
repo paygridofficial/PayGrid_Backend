@@ -7,6 +7,7 @@ import {
   verifyEvidenceImages,
   returnEvidenceUpload,
   MAX_RETURN_FILES,
+  returnShipFields,
   verifyReturnEvidence,
 } from "../../middlewares/fileUpload";
 
@@ -21,7 +22,7 @@ const disputeRoutes = (): Router => {
   router.post("/disputes/lookup", dispute.lookupDisputeHandler);
   router.post(
     "/disputes/return",
-    returnEvidenceUpload.array("photos", MAX_RETURN_FILES),
+    returnEvidenceUpload.fields(returnShipFields),
     verifyReturnEvidence,
     dispute.shipReturnHandler
   );
@@ -40,6 +41,13 @@ const disputeRoutes = (): Router => {
     returnEvidenceUpload.array("photos", MAX_RETURN_FILES),
     verifyReturnEvidence,
     dispute.receiveReturnHandler
+  );
+  router.post(
+    "/disputes/:id/return/not-received",
+    authenticate,
+    returnEvidenceUpload.array("photos", MAX_RETURN_FILES),
+    verifyReturnEvidence,
+    dispute.notReceivedHandler
   );
   router.get("/admin/disputes", authenticate, authorize("admin"), dispute.getAllDisputesAdminHandler);
   router.get("/admin/disputes/:id", authenticate, authorize("admin"), dispute.getOneDisputeAdminHandler);

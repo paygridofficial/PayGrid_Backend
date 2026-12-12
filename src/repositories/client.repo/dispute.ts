@@ -122,7 +122,11 @@ class DisputeRepository {
     return dispute ?? null;
   }
 
-  async requireReturn(id: string, reason: string, now: Date): Promise<IDisputeRecord | null> {
+  async requireReturn(
+    id: string,
+    data: { reason: string; returnAddress: string; buyerDeadline: Date },
+    now: Date
+  ): Promise<IDisputeRecord | null> {
     if (!Types.ObjectId.isValid(id)) return null;
 
     const dispute = await disputeModel
@@ -131,7 +135,13 @@ class DisputeRepository {
         {
           $set: {
             status: "return_requested",
-            returnDetails: { status: "requested", requestReason: reason, requestedAt: now },
+            returnDetails: {
+              status: "requested",
+              requestReason: data.reason,
+              requestedAt: now,
+              returnAddress: data.returnAddress,
+              buyerDeadline: data.buyerDeadline,
+            },
           },
           $push: { events: { type: "return_requested", at: now, by: "admin" } },
         },
@@ -147,11 +157,12 @@ class DisputeRepository {
   async submitReturn(
     id: string,
     data: {
-      courrier_name: string;
-      courrier_phone: string;
+      courierName: string;
+      courierPhone: string;
       waybill: string;
-      proof: IDisputeEvidence[];
-      codeHash: string;
+      receiptPhoto: IDisputeEvidence[];
+      packingProof: IDisputeEvidence[];
+      vendorDeadline: Date;
     },
     now: Date
   ): Promise<IDisputeRecord | null> {
@@ -164,13 +175,14 @@ class DisputeRepository {
           $set: {
             status: "return_in_transit",
             "returnDetails.status": "in_transit",
-            "returnDetails.courrier_name": data.courrier_name,
-            "returnDetails.courrier_phone": data.courrier_phone,
+            "returnDetails.courierName": data.courierName,
+            "returnDetails.courierPhone": data.courierPhone,
             "returnDetails.waybill": data.waybill,
-            "returnDetails.proof": data.proof,
-            "returnDetails.codeHash": data.codeHash,
+            "returnDetails.receiptPhoto": data.receiptPhoto,
+            "returnDetails.packingProof": data.packingProof,
             "returnDetails.codeAttempts": 0,
             "returnDetails.shippedAt": now,
+            "returnDetails.vendorDeadline": data.vendorDeadline,
           },
           $push: { events: { type: "return_shipped", at: now, by: "buyer" } },
         },
@@ -207,7 +219,7 @@ class DisputeRepository {
   async completeReturn(
     id: string,
     businessId: string,
-    data: { condition: ReturnCondition; note?: string; evidence: IDisputeEvidence[] },
+    data: { condition: ReturnCondition; message?: string; evidence: IDisputeEvidence[] },
     now: Date
   ): Promise<IDisputeRecord | null> {
     if (!Types.ObjectId.isValid(id)) return null;
@@ -223,8 +235,9 @@ class DisputeRepository {
             "returnDetails.status": received ? "received" : "rejected",
             "returnDetails.receivedAt": now,
             "returnDetails.vendorCondition": data.condition,
-            "returnDetails.vendorNote": data.note ?? "",
+            "returnDetails.vendorMessage": data.message ?? "",
             "returnDetails.vendorEvidence": data.evidence,
+            "returnDetails.vendorReportedAt": now,
           },
           $push: {
             events: {
@@ -234,6 +247,37 @@ class DisputeRepository {
               actorId: businessId,
             },
           },
+        },
+        { returnDocument: "after" }
+      )
+      .select("-phone")
+      .lean<IDisputeRecord>()
+      .exec();
+
+    return dispute ?? null;
+  }
+
+  async markNotReceived(
+    id: string,
+    businessId: string,
+    data: { message: string; evidence: IDisputeEvidence[] },
+    now: Date
+  ): Promise<IDisputeRecord | null> {
+    if (!Types.ObjectId.isValid(id)) return null;
+
+    const dispute = await disputeModel
+      .findOneAndUpdate(
+        { _id: id, businessId, status: "return_in_transit" },
+        {
+          $set: {
+            status: "return_not_received",
+            "returnDetails.status": "not_received",
+            "returnDetails.vendorCondition": "not_received",
+            "returnDetails.vendorMessage": data.message,
+            "returnDetails.vendorEvidence": data.evidence,
+            "returnDetails.vendorReportedAt": now,
+          },
+          $push: { events: { type: "return_not_received", at: now, by: "vendor", actorId: businessId } },
         },
         { returnDocument: "after" }
       )

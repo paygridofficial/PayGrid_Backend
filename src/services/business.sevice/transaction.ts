@@ -132,8 +132,6 @@ export class TransactionService {
         client_name: name,
         client_email: email,
         client_phone: phone,
-        courrier_name: request.courrier_name || '',
-        courrier_phone: request.courrier_phone || '',
         amount,
         currency: request.currency,
         reference,
@@ -225,6 +223,7 @@ export class TransactionService {
               paidAt: new Date(),
               trackingId: await generateTrackingId(),
               delivery_code: await generateOtp(),
+              return_code: await generateOtp(),
             }
             : {}),
           ...(result.status === "failed" ? { failureReason: result.failureReason } : {}),

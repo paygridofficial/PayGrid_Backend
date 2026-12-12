@@ -35,7 +35,7 @@ class TransactionRepository {
     const [items, total] = await Promise.all([
       transactionModel
         .find(filter)
-        .select("-delivery_code")
+        .select("-delivery_code -return_code")
         .sort({ createdAt: -1 })
         .skip(pagination.offset)
         .limit(pagination.limit)
@@ -52,11 +52,23 @@ class TransactionRepository {
 
     const transaction = await transactionModel
       .findOne({ _id: id, businessId })
-      .select("-delivery_code")
+      .select("-delivery_code -return_code")
       .lean<ITransactionInterface>()
       .exec();
 
     return transaction ?? null;
+  }
+
+  async setReturnCodeIfMissing(reference: string, code: string): Promise<void> {
+    await transactionModel
+      .updateOne(
+        {
+          reference,
+          $or: [{ return_code: { $exists: false } }, { return_code: null }, { return_code: "" }],
+        },
+        { $set: { return_code: code } }
+      )
+      .exec();
   }
 
   async create(payload: Omit<ITransactionInterface, "emailNotificationStatus">) {
@@ -79,7 +91,7 @@ class TransactionRepository {
     session?: ClientSession
   ): Promise<ITransactionInterface | null> {
     const payment = await transactionModel
-      .findOneAndUpdate({ reference, status: { $in: allowedCurrent } }, update, { new: true, session })
+      .findOneAndUpdate({ reference, status: { $in: allowedCurrent } }, update, { returnDocument: "after", session })
       .exec();
     return payment ?? null;
   }
@@ -131,7 +143,7 @@ class TransactionRepository {
         { $set: { transactionStatus: "shipped", courrier_name: data.courrier_name, courrier_phone: data.courrier_phone } },
         { returnDocument: "after" }
       )
-      .select("-delivery_code")
+      .select("-delivery_code -return_code")
       .lean<ITransactionInterface>()
       .exec();
   }
@@ -147,7 +159,7 @@ class TransactionRepository {
       .findOneAndUpdate(
         { reference, transactionStatus: { $in: allowedCurrent } },
         { $set: { transactionStatus: next, ...(refundedAmount !== undefined ? { refundedAmount } : {}) } },
-        { new: true, session }
+        { returnDocument: "after", session }
       )
       .lean<ITransactionInterface & { _id: Types.ObjectId }>()
       .exec();

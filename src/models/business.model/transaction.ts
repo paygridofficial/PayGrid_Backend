@@ -13,6 +13,7 @@ const transactionSchema = new Schema<ITransactionInterface>({
   currency: { type: String, required: true, trim: true },
   reference: { type: String, required: true, unique: true, trim: true },
   delivery_code: { type: String, trim: true, uppercase: true },
+  return_code: { type: String, trim: true, uppercase: true },
   trackingId: { type: String, trim: true, uppercase: true },
   item: {
     name: { type: String, trim: true },
@@ -26,6 +27,7 @@ const transactionSchema = new Schema<ITransactionInterface>({
   transactionStatus: { type: String, required: true, enum: TRANSACTION_STATUSES, default: "awaiting_payment" },
   gatewayStatus: { type: String, trim: true },
   failureReason: { type: String, trim: true },
+  refundedAmount: { type: Number },
   paidAt: { type: Date },
   emailNotificationStatus: { type: String, required: true, enum: PAYMENT_NOTIFICATION_STATUSES, default: "pending" },
   lastNotifiedPaymentStatus: { type: String, enum: ["successful", "failed"] },

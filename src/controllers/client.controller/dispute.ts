@@ -7,6 +7,7 @@ import {
   createDisputeSchema,
   listDisputesQuerySchema,
   lookupDisputeSchema,
+  notReceivedSchema,
   receiveReturnSchema,
   replyDisputeSchema,
   requireReturnSchema,
@@ -207,7 +208,7 @@ export const requireReturnHandler = async (req: Request, res: Response, next: Ne
     const fields = validate(requestBody, requireReturnSchema);
 
     const id = getParamString(req.params.id, "id");
-    const dispute = await disputeService.requireReturn(id, fields.reason);
+    const dispute = await disputeService.requireReturn(id, fields);
 
     return res.status(200).json({
       status: true,
@@ -222,23 +223,24 @@ export const requireReturnHandler = async (req: Request, res: Response, next: Ne
 
 export const shipReturnHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    const grouped = (req.files ?? {}) as Record<string, Express.Multer.File[]>;
     const fields = validate(req.body, shipReturnSchema);
 
-    let evidence: UploadedImage[] = [];
+    let receiptPhoto: UploadedImage[] = [];
+    let packingProof: UploadedImage[] = [];
     try {
-      evidence = await uploadEvidence(files, RETURN_BUYER_FOLDER);
+      receiptPhoto = await uploadEvidence(grouped.receiptPhoto ?? [], RETURN_BUYER_FOLDER);
+      packingProof = await uploadEvidence(grouped.packingProof ?? [], RETURN_BUYER_FOLDER);
 
-      const { dispute, returnCode } = await disputeService.shipReturn({ ...fields, evidence });
+      const dispute = await disputeService.shipReturn({ ...fields, receiptPhoto, packingProof });
 
       return res.status(200).json({
         status: true,
-        message: "Return details saved. Give the return code to the courier so it reaches the vendor with the item. Keep it safe, it is shown only once.",
+        message: "Return details saved. Give the return code to the courier so it reaches the vendor with the item.",
         data: dispute,
-        returnCode,
       });
     } catch (error) {
-      await removeEvidence(evidence);
+      await removeEvidence([...receiptPhoto, ...packingProof]);
       throw error;
     }
   } catch (error) {
@@ -260,7 +262,7 @@ export const receiveReturnHandler = async (req: Request, res: Response, next: Ne
       const dispute = await disputeService.receiveReturn(id, req.user!._id.toString(), {
         code: fields.code,
         condition: fields.condition,
-        note: fields.note,
+        message: fields.message,
         evidence,
       });
 
@@ -278,6 +280,36 @@ export const receiveReturnHandler = async (req: Request, res: Response, next: Ne
     }
   } catch (error) {
     logger.error("Error occurred while confirming a return:", error);
+    next(error);
+  }
+};
+
+export const notReceivedHandler = async (req: Request, res: Response, next: NextFunction) => {
+  try {
+    const id = getParamString(req.params.id, "id");
+    const files = (req.files as Express.Multer.File[] | undefined) ?? [];
+    const fields = validate(req.body, notReceivedSchema);
+
+    let evidence: UploadedImage[] = [];
+    try {
+      evidence = await uploadEvidence(files, RETURN_VENDOR_FOLDER);
+
+      const dispute = await disputeService.reportNotReceived(id, req.user!._id.toString(), {
+        message: fields.message,
+        evidence,
+      });
+
+      return res.status(200).json({
+        status: true,
+        message: "Your report has been sent. The buyer's refund stays on hold while PayGrid investigates.",
+        data: dispute,
+      });
+    } catch (error) {
+      await removeEvidence(evidence);
+      throw error;
+    }
+  } catch (error) {
+    logger.error("Error occurred while reporting a return as not received:", error);
     next(error);
   }
 };

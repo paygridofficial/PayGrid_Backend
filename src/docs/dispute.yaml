@@ -105,7 +105,8 @@ paths:
       summary: Check the status of my dispute
       description: |
         Public route. The buyer is identified by the order reference and the email used to pay.
-        Use it to see the dispute status and whether a return has been requested.
+        Use it to see the dispute status, and the return details when a return was requested (return address, deadlines, shipment, timeline).
+        While the item is on its way back (return_in_transit), the response also contains the buyer's return code. It is never shown to the vendor.
       requestBody:
         required: true
         content:
@@ -139,9 +140,9 @@ paths:
       summary: Send the return details (buyer)
       description: |
         Public route. Allowed only after the admin has requested a return (dispute status return_requested).
-        The buyer gives the courier name and phone, the waybill number and at least one photo or video (courier receipt, the item being packed). Up to 5 files, 20 MB each. Images: JPG, PNG, WebP. Videos: MP4, MOV, WebM.
-        The dispute becomes return_in_transit and a 6-digit return code is created. The code is returned here once and never shown again. The buyer gives it to the courier so it reaches the vendor with the item.
-        Safe to repeat? No. A second submit returns 409 because the details were already sent.
+        The buyer gives the courier name and phone, the waybill number, a photo of the courier receipt (receiptPhoto) and a photo or video of the item being packed (packingProof). Both file groups are required. Up to 2 receipt files and 4 packing files, 20 MB each. Images: JPG, PNG, WebP. Videos: MP4, MOV, WebM.
+        The dispute becomes return_in_transit and the vendor's response deadline starts. The buyer's return code (created when the order was paid) is returned in the response and in the lookup. The buyer gives it to the courier so it reaches the vendor with the item.
+        Not safe to repeat: a second submit returns 409 because the details were already sent.
       requestBody:
         required: true
         content:
@@ -156,7 +157,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ShipReturnResponse'
         '400':
-          description: Invalid fields, no photo or video, too many files, a file over 20 MB, or a file that is not a valid image or video
+          description: Invalid fields, a missing receipt photo or packing proof, too many files, a file over 20 MB, or a file that is not a valid image or video
           content:
             application/json:
               schema:
@@ -261,7 +262,7 @@ paths:
         - Vendor Disputes
       summary: Confirm the returned item (vendor)
       description: |
-        The vendor enters the 6-digit return code that came with the parcel and says what condition the item is in.
+        The vendor enters the 6-digit return code that came with the parcel and says what condition the item is in. The code belongs to the buyer and is never shown to the vendor.
         Allowed only while the dispute is return_in_transit.
         as_expected: the dispute becomes return_received. The admin can now decide the refund.
         problem: the dispute becomes return_rejected and at least one photo or video is required. The admin reviews both sides.
@@ -309,6 +310,57 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '429':
           description: Too many wrong codes
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /disputes/{id}/return/not-received:
+    post:
+      tags:
+        - Vendor Disputes
+      summary: Report that the returned item did not arrive (vendor)
+      description: |
+        The vendor says the parcel never arrived. Allowed only while the dispute is return_in_transit.
+        The dispute becomes return_not_received and the buyer's refund stays on hold. The admin investigates and decides with the resolve endpoint.
+        addressConfirmed must be true (the vendor confirms the return address on file is correct). Photos or videos are optional.
+      security:
+        - bearerAuth: []
+      parameters:
+        - $ref: '#/components/parameters/DisputeId'
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: '#/components/schemas/NotReceivedRequest'
+      responses:
+        '200':
+          description: Report sent
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GetOneDisputeResponse'
+        '400':
+          description: Invalid fields, address not confirmed, or an invalid file
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '401':
+          description: Unauthorized
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '404':
+          description: Dispute not found, or the id is invalid
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '409':
+          description: There is no returned item on its way for this dispute
           content:
             application/json:
               schema:
@@ -392,8 +444,9 @@ paths:
       description: |
         PayGrid asks the buyer to send the item back before any refund is decided. No money moves.
         Allowed while the dispute is under_review, or awaiting_vendor after respondBy has passed.
-        The dispute becomes return_requested. Then the buyer sends the return details, the vendor confirms with the return code, and the admin decides with the resolve endpoint.
-        Until the item is confirmed back, resolve only accepts release. refund and split are blocked.
+        The dispute becomes return_requested. The return address is the vendor's address on their account, unless the admin sends a different returnAddress. If neither exists, the request fails with 400. The buyer gets 5 days to ship (RETURN_BUYER_HOURS) and the vendor gets 3 days to respond after shipping (RETURN_VENDOR_HOURS). The deadlines are shown but not enforced yet.
+        Then the buyer sends the return details, the vendor confirms with the return code, and the admin decides with the resolve endpoint.
+        Until the item is confirmed back or reported by the vendor, resolve only accepts release. refund and split are blocked.
       security:
         - bearerAuth: []
       parameters:
@@ -414,7 +467,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/GetOneDisputeResponse'
         '400':
-          description: Empty or invalid body
+          description: Empty or invalid body, or no return address (the vendor has none and the admin did not send one)
           content:
             application/json:
               schema:
@@ -432,7 +485,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '404':
-          description: Dispute not found, or the id is invalid
+          description: Dispute or order not found, or the id is invalid
           content:
             application/json:
               schema:
@@ -563,7 +616,7 @@ components:
       description: Filter by dispute status. If omitted, or not one of the listed values, all disputes are returned.
       schema:
         type: string
-        enum: [awaiting_vendor, under_review, return_requested, return_in_transit, return_received, return_rejected, resolved]
+        enum: [awaiting_vendor, under_review, return_requested, return_in_transit, return_received, return_rejected, return_not_received, resolved]
         example: awaiting_vendor
     SortBy:
       name: sortBy
@@ -692,16 +745,23 @@ components:
           maxLength: 1000
           description: Why the item must come back. The buyer and the vendor can see it.
           example: The buyer reports the wrong model. Please return it so the vendor can check.
+        returnAddress:
+          type: string
+          minLength: 5
+          maxLength: 250
+          description: Optional. Where the buyer must send the item. If left out, the vendor's address on their account is used.
+          example: 12 Admiralty Way, Lekki Phase 1, Lagos
 
     ShipReturnRequest:
       type: object
       required:
         - reference
         - email
-        - courrier_name
-        - courrier_phone
+        - courierName
+        - courierPhone
         - waybill
-        - photos
+        - receiptPhoto
+        - packingProof
       properties:
         reference:
           type: string
@@ -710,10 +770,10 @@ components:
           type: string
           format: email
           example: jane@example.com
-        courrier_name:
+        courierName:
           type: string
           example: GIG Logistics
-        courrier_phone:
+        courierPhone:
           type: string
           minLength: 10
           maxLength: 20
@@ -722,11 +782,19 @@ components:
           type: string
           description: Waybill or tracking number from the courier
           example: GIG-2938475
-        photos:
+        receiptPhoto:
           type: array
           minItems: 1
-          maxItems: 5
-          description: At least 1 file, up to 5. Courier receipt, the item being packed. Images (JPG, PNG, WebP) or videos (MP4, MOV, WebM), 20 MB each.
+          maxItems: 2
+          description: Photo of the courier receipt or waybill. JPG, PNG or WebP, 20 MB each.
+          items:
+            type: string
+            format: binary
+        packingProof:
+          type: array
+          minItems: 1
+          maxItems: 4
+          description: Photo or video of the item being packed. JPG, PNG, WebP, MP4, MOV or WebM, 20 MB each.
           items:
             type: string
             format: binary
@@ -745,14 +813,37 @@ components:
           type: string
           enum: [as_expected, problem]
           example: as_expected
-        note:
+        message:
           type: string
           maxLength: 1000
           example: Item received in the same condition it was sent.
         photos:
           type: array
-          maxItems: 5
+          maxItems: 6
           description: Required when condition is problem. Images (JPG, PNG, WebP) or videos (MP4, MOV, WebM), 20 MB each.
+          items:
+            type: string
+            format: binary
+
+    NotReceivedRequest:
+      type: object
+      required:
+        - message
+        - addressConfirmed
+      properties:
+        message:
+          type: string
+          minLength: 5
+          maxLength: 1000
+          example: The courier has not delivered after the expected time.
+        addressConfirmed:
+          type: boolean
+          description: Must be true. The vendor confirms the return address on file is correct.
+          example: true
+        photos:
+          type: array
+          maxItems: 6
+          description: Optional. Images (JPG, PNG, WebP) or videos (MP4, MOV, WebM), 20 MB each.
           items:
             type: string
             format: binary
@@ -764,51 +855,93 @@ components:
       properties:
         status:
           type: string
-          enum: [requested, in_transit, received, rejected]
-          example: in_transit
+          description: return_received means the vendor confirmed and PayGrid still has to decide the refund. refunded and released appear after the admin resolves the dispute (split counts as refunded).
+          enum: [return_requested, return_in_transit, return_received, return_rejected, return_not_received, refunded, released]
+          example: return_in_transit
         requestReason:
           type: string
           example: The buyer reports the wrong model. Please return it so the vendor can check.
-        requestedAt:
+        approvedAt:
           type: string
           format: date-time
-        courrier_name:
+        returnAddress:
           type: string
-          nullable: true
-          example: GIG Logistics
-        courrier_phone:
-          type: string
-          nullable: true
-          example: "08012345678"
-        waybill:
-          type: string
-          nullable: true
-          example: GIG-2938475
-        proof:
-          type: array
-          description: Buyer's photos and videos
-          items:
-            type: string
-        shippedAt:
+          example: 12 Admiralty Way, Lekki Phase 1, Lagos
+        buyerDeadline:
           type: string
           format: date-time
+          description: The buyer should ship by this time (shown, not enforced)
+        vendorDeadline:
+          type: string
+          format: date-time
+          nullable: true
+          description: The vendor should respond by this time. Set when the buyer ships (shown, not enforced).
+        shipment:
+          type: object
+          nullable: true
+          properties:
+            courierName:
+              type: string
+              example: GIG Logistics
+            courierPhone:
+              type: string
+              example: "08012345678"
+            waybill:
+              type: string
+              example: GIG-2938475
+            receiptPhoto:
+              type: array
+              items:
+                type: string
+            packingProof:
+              type: array
+              items:
+                type: string
+            shippedAt:
+              type: string
+              format: date-time
+        vendorCondition:
+          type: string
+          enum: [as_expected, problem, not_received]
           nullable: true
         receivedAt:
           type: string
           format: date-time
           nullable: true
-        vendorCondition:
-          type: string
-          enum: [as_expected, problem]
+        vendorReport:
+          type: object
           nullable: true
-        vendorNote:
+          description: Present when the vendor reported a problem or that the parcel did not arrive
+          properties:
+            kind:
+              type: string
+              enum: [problem, not_received]
+            message:
+              type: string
+            photos:
+              type: array
+              items:
+                type: string
+            at:
+              type: string
+              format: date-time
+              nullable: true
+        returnCode:
           type: string
-          nullable: true
-        vendorEvidence:
+          description: Buyer views only, and only while the item is on its way back. Never shown to the vendor or admin.
+          example: "482910"
+        events:
           type: array
-          description: Vendor's photos and videos
+          description: Timeline of the return
           items:
-            type: string
+            type: object
+            properties:
+              type:
+                type: string
+                enum: [return_approved, buyer_shipped, vendor_received, vendor_reported_problem, vendor_not_received, admin_resolved]
+              at:
+                type: string
+                format: date-time
 
     ShipReturnResponse:
       type: object
@@ -821,10 +954,6 @@ components:
           example: Return details saved. Give the return code to the courier so it reaches the vendor with the item.
         data:
           $ref: '#/components/schemas/BuyerDispute'
-        returnCode:
-          type: string
-          description: 6-digit code. Shown only this once.
-          example: "482910"
 
     LookupDisputeResponse:
       type: object
@@ -833,7 +962,34 @@ components:
           type: boolean
           example: true
         data:
-          $ref: '#/components/schemas/BuyerDispute'
+          allOf:
+            - $ref: '#/components/schemas/BuyerDispute'
+            - type: object
+              properties:
+                order:
+                  type: object
+                  properties:
+                    itemName:
+                      type: string
+                      nullable: true
+                      example: Nike Air Max 270 (Size 43)
+                    amount:
+                      type: number
+                      example: 85500
+                    currency:
+                      type: string
+                      example: NGN
+                    trackingId:
+                      type: string
+                      nullable: true
+                      example: PG-F32G5N
+                    buyerName:
+                      type: string
+                      example: Chinedu Okafor
+                    vendorName:
+                      type: string
+                      nullable: true
+                      example: Sole Culture Ltd
 
     VendorResponse:
       type: object
@@ -880,7 +1036,7 @@ components:
       properties:
         type:
           type: string
-          enum: [raised, vendor_replied, resolved, return_requested, return_shipped, return_received, return_rejected]
+          enum: [raised, vendor_replied, resolved, return_requested, return_shipped, return_received, return_rejected, return_not_received]
           example: raised
         at:
           type: string
@@ -943,7 +1099,7 @@ components:
           example: PG-A1B2C3D4E5
         status:
           type: string
-          enum: [awaiting_vendor, under_review, return_requested, return_in_transit, return_received, return_rejected, resolved]
+          enum: [awaiting_vendor, under_review, return_requested, return_in_transit, return_received, return_rejected, return_not_received, resolved]
           example: awaiting_vendor
         reason:
           type: string
@@ -982,7 +1138,7 @@ components:
           $ref: '#/components/schemas/DisputeOrder'
         status:
           type: string
-          enum: [awaiting_vendor, under_review, return_requested, return_in_transit, return_received, return_rejected, resolved]
+          enum: [awaiting_vendor, under_review, return_requested, return_in_transit, return_received, return_rejected, return_not_received, resolved]
           example: under_review
         reason:
           type: string

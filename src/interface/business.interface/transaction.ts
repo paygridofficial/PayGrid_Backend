@@ -88,6 +88,7 @@ export interface ITransactionInterface {
   courrier_name?: string;
   courrier_phone?: string;
   delivery_code?: string | null;
+  return_code?: string | null;
   client_name: string;
   client_email: string;
   client_phone: string;
@@ -99,6 +100,7 @@ export interface ITransactionInterface {
   transactionStatus: TransactionStatus;
   gatewayStatus?: string;
   failureReason?: string;
+  refundedAmount?: number;
   paidAt?: Date;
   emailNotificationStatus: PaymentNotificationStatus;
   lastNotifiedPaymentStatus?: Extract<PaymentStatus, "successful" | "failed">;

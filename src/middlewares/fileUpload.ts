@@ -107,7 +107,7 @@ const hasImageSignature = (buffer: Buffer): boolean => {
   return isJpeg || isPng || isWebp;
 };
 
-export const MAX_RETURN_FILES = 5;
+export const MAX_RETURN_FILES = 6;
 const MAX_RETURN_FILE_BYTES = 20 * 1024 * 1024;
 const RETURN_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp"];
 const RETURN_VIDEO_TYPES = ["video/mp4", "video/quicktime", "video/webm"];
@@ -124,6 +124,11 @@ export const returnEvidenceUpload = multer({
     cb(badRequest("Only JPG, PNG or WebP images, or MP4, MOV or WebM videos are allowed."));
   },
 });
+
+export const returnShipFields = [
+  { name: "receiptPhoto", maxCount: 2 },
+  { name: "packingProof", maxCount: 4 },
+];
 
 const hasVideoSignature = (buffer: Buffer): boolean => {
   const isMp4OrMov = buffer.length > 12 && buffer.subarray(4, 8).toString("ascii") === "ftyp";
@@ -143,7 +148,9 @@ export const verifyReturnEvidence = (
   _res: Response,
   next: NextFunction
 ): void => {
-  const files = Array.isArray(req.files) ? req.files : [];
+  const files: Express.Multer.File[] = Array.isArray(req.files)
+    ? req.files
+    : Object.values((req.files ?? {}) as Record<string, Express.Multer.File[]>).flat();
 
   const invalid = files.some((file) =>
     file.mimetype.startsWith("video/") ? !hasVideoSignature(file.buffer) : !hasImageSignature(file.buffer)
