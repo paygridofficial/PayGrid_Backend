@@ -52,7 +52,6 @@ export class PayoutService {
   }
 
   async initializePayout(request: IPayoutInitializeRequest): Promise<IPayoutInterface> {
-    const baseApiUrl = appSettings.api.baseUrl.replace(/\/+$/, "");
     const amount = roundMoney(Number(request.amount));
     if (!Number.isFinite(amount) || amount <= 0) throw new Error("Amount must be greater than zero.");
     if (!Types.ObjectId.isValid(request.businessId)) throw new Error("Invalid business.");
@@ -75,7 +74,7 @@ export class PayoutService {
     const reference = generatePayoutReference();
     const narration = `PayGrid payout ${reference}`;
 
-    const payout = await runInTransaction(async (session) => {
+    await runInTransaction(async (session) => {
       const debited = await walletRepository.debitBalance(request.businessId, amount, session);
       if (!debited) throw statusError("Insufficient wallet balance.", 400);
 
@@ -104,7 +103,6 @@ export class PayoutService {
     try {
       const response = await handlePayout({
         reference,
-        // notification_url: `${baseApiUrl}/api/v1/payout/webhook`,
         destination: {
           type: "bank_account",
           amount: netAmount,
@@ -148,27 +146,25 @@ export class PayoutService {
     return refreshed;
   }
 
-  async verifyPayout(reference: string, businessId: string): Promise<IPayoutInterface> {
-    const payout = await payoutRepository.findByReference(reference);
-    if (!payout || payout.businessId.toString() !== businessId) {
-      throw statusError("Payout not found.", 404);
-    }
+  async verifyPayout(id: string, businessId: string): Promise<IPayoutInterface> {
+    const payout = await payoutRepository.findOneForBusiness(id, businessId);
+    if (!payout) throw statusError("Payout not found.", 404);
 
     if (payout.status === "pending") {
-      const response = await verifyKoraPayout(reference);
+      const response = await verifyKoraPayout(payout.reference);
       if (response.status === false) {
         throw statusError(response.message || "Unable to verify payout at the moment.", 502);
       }
 
       const gatewayStatus = String(response.data?.status ?? "processing").toLowerCase();
       if (gatewayStatus === "success") {
-        await this.markSuccessful(reference);
+        await this.markSuccessful(payout.reference);
       } else if (gatewayStatus === "failed") {
-        await this.failAndReverse(reference, response.data?.message ?? "Payout failed at the gateway.");
+        await this.failAndReverse(payout.reference, response.data?.message ?? "Payout failed at the gateway.");
       }
     }
 
-    const refreshed = await payoutRepository.findByReference(reference);
+    const refreshed = await payoutRepository.findByReference(payout.reference);
     if (!refreshed) throw statusError("Payout not found.", 404);
     return refreshed;
   }

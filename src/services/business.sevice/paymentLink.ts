@@ -98,6 +98,8 @@ class PaymentLinkService {
       client_name: customer.name,
       client_email: customer.email,
       client_phone: customer.phone_number,
+      courrier_name: "",
+      courrier_phone: "",
       reference,
       item: link.item,
       duration: link.duration

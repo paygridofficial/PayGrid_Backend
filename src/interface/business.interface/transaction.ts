@@ -13,6 +13,8 @@ export interface ITransactionInitializationRequest {
   businessId: string;
   amount: number;
   duration: number;
+  courrier_name?: string;
+  courrier_phone: string;
   currency: string;
   client_name: string;
   client_email: string;

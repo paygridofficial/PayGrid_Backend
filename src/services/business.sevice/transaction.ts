@@ -132,9 +132,9 @@ export class TransactionService {
         client_name: name,
         client_email: email,
         client_phone: phone,
+        courrier_name: request.courrier_name || '',
+        courrier_phone: request.courrier_phone || '',
         amount,
-        courrier_name: request.client_email,
-        courrier_phone: request.client_email,
         currency: request.currency,
         reference,
         item: request.item,
@@ -288,7 +288,7 @@ export class TransactionService {
     const otp = await generateOtp();
     await setCachedData(cacheKey, otp, 600);
     await brevoEmailService.sendTrackingOtpEmail(transaction.client_email, otp, transaction.client_name);
-    return { client_name: transaction.client_email, client_email: transaction.client_email };
+    return { client_name: transaction.client_name, client_email: transaction.client_email };
   }
 
   async verifyTracking(request: IVerifyTracking): Promise<ITransactionInterface> {

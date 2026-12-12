@@ -49,43 +49,6 @@ export const verifyPayoutHandler = async (req: Request, res: Response, next: Nex
 
 const PAYOUT_EVENTS = new Set(["transfer.success", "transfer.failed"]);
 
-export const payoutWebhookHandler = async (req: Request, res: Response, next: NextFunction) => {
-  try {
-    const requestBody = req.body as IPayoutWebhookPayload;
-
-    if (!requestBody || Object.keys(requestBody).length === 0) throw new Error("Request body is empty");
-    if (!requestBody.data?.reference || !requestBody.event) throw new Error("Invalid webhook payload");
-
-    if (!isValidKoraSignature(requestBody.data, req.header("x-korapay-signature"))) {
-      logger.warn("Payout webhook rejected: invalid signature.", { correlationId: req.correlationId });
-      return res.status(401).json({ status: false, message: "Invalid signature" });
-    }
-
-    if (!PAYOUT_EVENTS.has(requestBody.event)) {
-      return res.status(200).json({ status: true, message: "Event ignored", correlationId: req.correlationId });
-    }
-
-    try {
-      await payoutService.processWebhook(requestBody);
-    } catch (error) {
-      if (error instanceof Error && error.message === "Payout record not found.") {
-        logger.warn("Payout webhook acknowledged without processing.", { reference: requestBody.data.reference });
-        return res.status(200).json({ status: true, message: "Webhook acknowledged", correlationId: req.correlationId });
-      }
-      throw error;
-    }
-
-    return res.json({
-      status: true,
-      message: "Webhook processed successfully",
-      correlationId: req.correlationId,
-    });
-  } catch (error) {
-    logger.error("Error occurred while processing payout webhook:", error);
-    next(error);
-  }
-};
-
 export const getAllPayoutsHandler = async (req: Request, res: Response, next: NextFunction) => {
   try {
     const page = Math.max(Number(req.query.page) || 1, 1);
