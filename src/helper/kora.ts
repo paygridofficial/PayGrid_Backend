@@ -158,7 +158,6 @@ export const handleRefund = async (payload: IRefundPayload): Promise<IRefundInit
   }
 };
 
-
 export const handlePayout = async (payload: IPayoutPayload): Promise<IPayoutInitializeResponse> => {
   if (!appSettings.kora.payoutUrl || !appSettings.kora.secretKey) {
     logger.error("Payment gateway is not configured correctly.", {
@@ -178,13 +177,21 @@ export const handlePayout = async (payload: IPayoutPayload): Promise<IPayoutInit
 
     return data;
   } catch (error: unknown) {
-    logger.error("Error handling refunds.", {
+    const koraMessage = axios.isAxiosError(error)
+      ? (error.response?.data as { message?: string } | undefined)?.message
+      : undefined;
+
+    logger.error("Error initializing payout.", {
       provider: "kora",
       reference: payload.reference,
+      status: axios.isAxiosError(error) ? error.response?.status : undefined,
+      koraResponse: axios.isAxiosError(error) ? error.response?.data : undefined,
       error: getErrorMessage(error),
     });
 
-    throw new Error("Unable to initialize payment at the moment.", { cause: getErrorMessage(error) });
+    throw new Error(koraMessage || "Unable to initialize payout at the moment.", {
+      cause: getErrorMessage(error),
+    });
   }
 };
 
