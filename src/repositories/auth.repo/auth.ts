@@ -44,8 +44,7 @@ class BusinessRepository {
   }
   
   async update(id: Types.ObjectId | string, data: Partial<IBusinessRegistrationInterface>) {
-    const result = await businessModel.findByIdAndUpdate(id, { $set: data }, { new: true });
-    console.log("result:", result)
+    const result = await businessModel.findByIdAndUpdate(id, { $set: data }, { returnDocument: "after" });
     return result;
   }
 }

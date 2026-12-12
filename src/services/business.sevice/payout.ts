@@ -104,7 +104,7 @@ export class PayoutService {
     try {
       const response = await handlePayout({
         reference,
-        notification_url: `${baseApiUrl}/api/v1/payout/webhook`,
+        // notification_url: `${baseApiUrl}/api/v1/payout/webhook`,
         destination: {
           type: "bank_account",
           amount: netAmount,
@@ -112,7 +112,7 @@ export class PayoutService {
           narration,
           bank_account: {
             account: kyc.bank.bank_name ? '0000000000' : '',
-            bank: kyc.bank.bank_code ? '044' : '',
+            bank: kyc.bank.bank_code ? '033' : '',
           },
           customer: {
             name: `${kyc.firstname} ${kyc.lastname}`.trim(),

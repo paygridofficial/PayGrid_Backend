@@ -23,7 +23,7 @@ class KycRepository {
   }
 
   async update(businessId: Types.ObjectId | string, data: Partial<IIdentityInterface>) {
-    return kycModel.findByIdAndUpdate(businessId, { $set: data }, { new: true });
+    return kycModel.findByIdAndUpdate(businessId, { $set: data }, { returnDocument: "after" });
   }
 }
 

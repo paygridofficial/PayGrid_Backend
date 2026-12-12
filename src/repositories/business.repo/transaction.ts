@@ -92,7 +92,7 @@ class TransactionRepository {
       .findOneAndUpdate(
         { reference, status, lastNotifiedPaymentStatus: { $ne: status } },
         { $set: { lastNotifiedPaymentStatus: status, emailNotificationStatus: "pending" } },
-        { new: true }
+        { returnDocument: "after" }
       )
       .exec();
     return payment ?? null;
@@ -129,7 +129,7 @@ class TransactionRepository {
       .findOneAndUpdate(
         { _id: id, businessId, status: "successful", transactionStatus: "paid" },
         { $set: { transactionStatus: "shipped", courrier_name: data.courrier_name, courrier_phone: data.courrier_phone } },
-        { new: true }
+        { returnDocument: "after" }
       )
       .select("-delivery_code")
       .lean<ITransactionInterface>()

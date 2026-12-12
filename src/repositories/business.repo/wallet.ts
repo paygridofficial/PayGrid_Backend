@@ -19,11 +19,11 @@ class WalletRepository {
   }
 
   async update(id: Types.ObjectId | string, data: Partial<IWalletInterface>) {
-    return walletModel.findByIdAndUpdate(id, { $set: data }, { new: true });
+    return walletModel.findByIdAndUpdate(id, { $set: data }, { returnDocument: "after" });
   }
 
   async updateByBusinessId(businessId: Types.ObjectId | string, data: Partial<IWalletInterface>) {
-    return walletModel.findOneAndUpdate({ businessId }, { $set: data }, { new: true });
+    return walletModel.findOneAndUpdate({ businessId }, { $set: data }, { returnDocument: "after" });
   }
 
   async creditPending(businessId: string, amount: number, session?: ClientSession) {

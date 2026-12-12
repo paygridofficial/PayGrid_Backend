@@ -91,7 +91,7 @@ class DisputeRepository {
           },
           $push: { events: { type: "vendor_replied", at: now, by: "vendor", actorId: businessId } },
         },
-        { new: true }
+        { returnDocument: "after" }
       )
       .select("-phone")
       .lean<IDisputeRecord>()
