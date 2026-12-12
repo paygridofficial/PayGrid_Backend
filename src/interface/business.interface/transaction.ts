@@ -85,8 +85,8 @@ export interface ITransactionInterface {
   amount: number;
   duration: number;
   currency: string;
-  courrier_name: string;
-  courrier_phone: string;
+  courrier_name?: string;
+  courrier_phone?: string;
   delivery_code?: string | null;
   client_name: string;
   client_email: string;
