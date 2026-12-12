@@ -92,7 +92,7 @@ export class PayoutService {
           bank: {
             bank_name: kyc.bank.bank_name,
             bank_code: kyc.bank.bank_code,
-            account_name: kyc.bank.account_name,
+            account_name: kyc.bank.account_name || '',
             account_number: kyc.bank.account_number,
           },
         },

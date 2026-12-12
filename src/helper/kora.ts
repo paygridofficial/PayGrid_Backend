@@ -7,7 +7,7 @@ import {
   IGatewayPayload,
   IGatewayVerifyResponse,
 } from "../interface/business.interface/transaction";
-import { IKycInitializeRequest, IKycInitializeResponse } from "../interface/business.interface/kyc";
+import { IBankResolveRequest, IBankResolveResponse, IKycInitializeRequest, IKycInitializeResponse } from "../interface/business.interface/kyc";
 import { IPayoutInitializeResponse, IPayoutPayload, IPayoutVerifyResponse, IRefundInitializeResponse, IRefundPayload } from "../interface/business.interface/payout";
 
 
@@ -98,10 +98,11 @@ export const verifyPayment = async (reference: string): Promise<IGatewayVerifyRe
 
 
 export const handleKyc = async (payload: IKycInitializeRequest): Promise<IKycInitializeResponse> => {
-  if (!appSettings.kora.checkoutUrl || !appSettings.kora.secretKey) {
+  if (!appSettings.kora.nin || !appSettings.kora.bvn || !appSettings.kora.secretKey) {
     logger.error("Payment gateway is not configured correctly.", {
       provider: "kora",
-      hasKycUrl: Boolean(appSettings.kora.bvn),
+      hasNinUrl: Boolean(appSettings.kora.nin),
+      hasBvnUrl: Boolean(appSettings.kora.bvn),
       hasSecretKey: Boolean(appSettings.kora.secretKey),
     });
     throw new Error("Payment gateway is not configured correctly.");
@@ -116,7 +117,7 @@ export const handleKyc = async (payload: IKycInitializeRequest): Promise<IKycIni
       },
       { headers: authHeaders(), timeout: 15000 }
     );
-    
+
     return data;
   } catch (error: unknown) {
     logger.error("Error handling kyc.", {
@@ -125,6 +126,35 @@ export const handleKyc = async (payload: IKycInitializeRequest): Promise<IKycIni
     });
 
     throw new Error("Unable to verify kyc at the moment.", { cause: getErrorMessage(error) });
+  }
+};
+
+
+export const handleBankResolve = async (payload: IBankResolveRequest): Promise<IBankResolveResponse> => {
+  if (!appSettings.kora.bankResolve || !appSettings.kora.secretKey) {
+    logger.error("Payment gateway is not configured correctly.", {
+      provider: "kora",
+      hasBankResolveUrl: Boolean(appSettings.kora.bankResolve),
+      hasSecretKey: Boolean(appSettings.kora.secretKey),
+    });
+    throw new Error("Payment gateway is not configured correctly.");
+  }
+
+  try {
+    const { data } = await axios.post<IBankResolveResponse>(
+      appSettings.kora.bankResolve,
+      { bank: payload.bank_code, account: payload.account_number },
+      { headers: authHeaders(), timeout: 15000 }
+    );
+
+    return data;
+  } catch (error: unknown) {
+    logger.error("Error resolving bank account.", {
+      provider: "kora",
+      error: getErrorMessage(error),
+    });
+
+    throw new Error("Unable to verify bank account at the moment.", { cause: getErrorMessage(error) });
   }
 };
 

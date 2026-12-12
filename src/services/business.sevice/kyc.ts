@@ -1,46 +1,71 @@
-import { handleKyc } from "../../helper/kora";
-import { namesMatch } from "../../helper/nameMatch";
+import { handleBankResolve, handleKyc } from "../../helper/kora";
 import { toTitleCase } from "../../helper/titleCase";
-import { IIdentityInterface } from "../../interface/business.interface/kyc";
+import { IKycInitializeRequest } from "../../interface/business.interface/kyc";
 import { businessRepository } from "../../repositories/auth.repo/auth";
 import { kycRepository } from "../../repositories/business.repo/kyc";
 import { walletRepository } from "../../repositories/business.repo/wallet";
 import logger from "../../utils/logger";
 
-export const uploadKyc = async (request: IIdentityInterface) => {
-  const firstname = await toTitleCase(request.firstname);
-  const lastname = await toTitleCase(request.lastname);
-  if (!request.businessId) throw new Error("Business id is required.");
-  const business = await businessRepository.findById(request.businessId.toString());
-  if (!business) throw new Error("Business account not found.");
+const statusError = (message: string, statusCode: number) =>
+  Object.assign(new Error(message), { statusCode });
 
-  const kyc = {
+export const uploadKyc = async (request: {
+  businessId: string;
+  kyc: IKycInitializeRequest;
+  bank: {
+    bank_name: string;
+    account_number: string;
+    bank_code: string;
+  };
+}) => {
+  if (!request.businessId) throw statusError("Business id is required.", 400);
+  const business = await businessRepository.findById(request.businessId.toString());
+  if (!business) throw statusError("Business account not found.", 404);
+
+  const kycResult = await handleKyc({
     id: request.kyc.id,
     verification_consent: request.kyc.verification_consent,
     type: request.kyc.type,
+  });
+  if (kycResult.status !== true) {
+    throw statusError(kycResult.message || `The ${request.kyc.type} could not be verified.`, 400);
+  }
+  if (!kycResult.data?.first_name || !kycResult.data?.last_name) {
+    throw statusError(`The ${request.kyc.type} details did not include a name.`, 400);
+  }
+
+  const bankResult = await handleBankResolve({
+    bank_code: request.bank.bank_code,
+    account_number: request.bank.account_number,
+  });
+  if (bankResult.status !== true || !bankResult.data) {
+    throw statusError(bankResult.message || "The bank account could not be verified.", 400);
+  }
+
+  const firstname = await toTitleCase(kycResult.data.first_name);
+  const lastname = await toTitleCase(kycResult.data.last_name);
+
+  const bank = {
+    bank_name: bankResult.data.bank_name,
+    bank_code: bankResult.data.bank_code,
+    account_number: bankResult.data.account_number,
+    account_name: bankResult.data.account_name,
   };
 
-  const result = await handleKyc(kyc);
-  const verified = result.status === true;
-  if (!verified) throw new Error(result.message || `The ${request.kyc.type} could not be verified.`);
+  const existing = await kycRepository.findByBusinessId(request.businessId);
+  if (existing) {
+    await kycRepository.updateByBusinessId(request.businessId, { firstname, lastname, bank });
+  } else {
+    await kycRepository.create({ businessId: request.businessId, firstname, lastname, bank });
+  }
 
-  // const kycNames = [result.data.first_name, result.data.last_name];
-  // if (!namesMatch([firstname, lastname], kycNames)) throw new Error(`The names provided do not match the ${request.kyc.type} details.`);
-  // if (!namesMatch(kycNames, [request.bank.account_name])) throw new Error(`The bank account name does not match the ${request.kyc.type} details.`);
+  const wallet = await walletRepository.updateByBusinessId(request.businessId, { kycStatus: true });
+  if (!wallet) throw statusError("Wallet not found for this account.", 404);
 
-  const payload: IIdentityInterface = {
-    businessId: request.businessId,
-    firstname,
-    lastname,
-    kyc: request.kyc,
-    bank: request.bank,
-  };
-
-  await kycRepository.create(payload);
-  const wallet = await walletRepository.updateByBusinessId(request.businessId, { kycStatus: verified })
   logger.info("Kyc uploaded successfully");
   return {
     message: "Kyc uploaded successfully",
-    wallet
+    first_name: firstname,
+    last_name: lastname,
   };
 };

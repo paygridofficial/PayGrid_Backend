@@ -25,6 +25,10 @@ class KycRepository {
   async update(businessId: Types.ObjectId | string, data: Partial<IIdentityInterface>) {
     return kycModel.findByIdAndUpdate(businessId, { $set: data }, { returnDocument: "after" });
   }
+
+    async updateByBusinessId(businessId: Types.ObjectId | string, data: Partial<IIdentityInterface>) {
+    return kycModel.findOneAndUpdate({ businessId }, { $set: data }, { returnDocument: "after" });
+  }
 }
 
 export const kycRepository = new KycRepository();

@@ -12,11 +12,6 @@ const kycSchema = new Schema<IIdentityInterface>(
     },
     firstname: { type: String, required: true, trim: true },
     lastname: { type: String, required: true, trim: true },
-    kyc: {
-      verification_consent: { type: Boolean, required: true },
-      id: { type: String, required: true, trim: true, select: false },
-      type: { type: String, required: true, enum: ["NIN", "BVN"], uppercase: true },
-    },
     bank: {
       bank_name: { type: String, required: true, trim: true },
       bank_code: { type: String, required: true, trim: true },
@@ -29,12 +24,6 @@ const kycSchema = new Schema<IIdentityInterface>(
 
 kycSchema.index({
   createdAt: 1,
-});
-
-kycSchema.pre("validate", function () {
-  if (!this.kyc?.verification_consent) {
-    this.invalidate("kyc.verification_consent", "Verification consent is required.");
-  }
 });
 
 const kycModel = model<IIdentityInterface>("kycs", kycSchema);

@@ -1,17 +1,12 @@
 import { Types } from "mongoose";
 
 export interface IIdentityPayload {
-  firstname: string;
-  lastname: string;
-  kyc: {
-    verification_consent: boolean;
-    id: string;
-    type: "NIN" | "BVN";
-  };
+  firstname?: string;
+  lastname?: string;
   bank: {
     bank_name: string;
     bank_code: string;
-    account_name: string;
+    account_name?: string;
     account_number: string;
   };
 }
@@ -29,6 +24,11 @@ export interface IKycInitializeRequest {
   type: "NIN" | "BVN";
 }
 
+export interface IBankResolveRequest {
+  bank_code: string;
+  account_number: string;
+}
+
 export interface IKycInitializeResponse {
   status: boolean;
   message: string;
@@ -36,4 +36,15 @@ export interface IKycInitializeResponse {
     first_name: string;
     last_name: string;
   };
+}
+
+export interface IBankResolveResponse {
+  status: boolean;
+  message: string;
+  data: {
+    bank_name: string;
+    bank_code: string;
+    account_number: string;
+    account_name: string;
+  }
 }
